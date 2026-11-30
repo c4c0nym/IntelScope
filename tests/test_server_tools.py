@@ -178,6 +178,13 @@ def test_dashboard_has_tracker_and_key_views(live_server):
     assert b'id="v-tracker"' in page and b'id="v-keys"' in page
 
 
+def test_dashboard_has_graph_view_first_in_the_navigation(live_server):
+    base, _ = live_server
+    page = urllib.request.urlopen(base + "/", timeout=5).read()
+    assert b'id="v-graph"' in page
+    assert page.index(b'data-go="graph"') < page.index(b'data-go="map"')
+
+
 def test_the_abusech_key_entered_on_one_card_shows_as_set_on_the_other(live_server):
     base, token = live_server
     _, doc = call(base, token, "/api/settings", {"provider": "threatfox", "values": {"api_key": "abuse-ch-key"},

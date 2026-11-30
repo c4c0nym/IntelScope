@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="IntelScope: an OSINT desk with IOC triage built in" width="100%">
+  <img src="docs/banner.png" alt="IntelScope: an OSINT desk with IOC triage built in" width="100%">
 </p>
 
 <p align="center">
@@ -70,6 +70,23 @@ lookups. You can also load the output of `intelscope --format json` with **Impor
 
 The artifact bar has a **Triage** button that lights up for IPs, domains, URLs and hashes,
 and the indicator extractor in *Network* has **Send to triage**.
+
+### Graph
+
+The first view is a navigable graph of the whole desk. Boxes are tools, coloured by group
+(Orient, Collect, Case work, Reference, Setup). Circles are the artifact types you start
+from (IP, domain, email, hash, wallet and so on). Your own case file and tracker entries hang
+off their type with their triage verdict, and entries that share something are joined by a
+dashed link (for example an email and the domain it is on, or a URL and its host).
+
+- Click a node to see where it leads, what feeds it and which artifacts it takes, then open the tool.
+- **Focus** shows only the neighbourhood of the selected node, 1 to 3 steps deep. **Back** retraces your path.
+- Search with `/`, switch layers on and off, drag nodes, scroll to zoom. Keyboard: Tab and Enter.
+- Everything is computed in your browser from the page and your own saved data. Nothing is sent anywhere.
+
+<p align="center">
+  <img src="docs/screenshots/graph.png" alt="Graph view: tools, artifact types and case entries as one navigable map" width="100%">
+</p>
 
 <p align="center">
   <img src="docs/screenshots/pivot.png" alt="Pivot engine" width="49%">
