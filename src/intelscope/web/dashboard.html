@@ -193,6 +193,8 @@ svg.mm .lk.hot{stroke:var(--iris);stroke-width:1.8}
 svg.mm g.node{cursor:pointer}
 svg.mm g.node rect{fill:var(--panel2);stroke:#35504f;rx:3}
 svg.mm g.node:hover rect{stroke:var(--iris);fill:#0b7c81}
+svg.mm g.node.dragging rect{stroke:var(--iris);fill:#0b7c81}
+svg.mm g.node.dragging{cursor:grabbing}
 svg.mm g.node text{fill:var(--text);font-family:var(--mono);font-size:10px;letter-spacing:.06em}
 svg.mm g.node.root rect{fill:var(--royal);stroke:var(--iris)}
 svg.mm g.node.root text{fill:var(--paper);font-size:11px;letter-spacing:.14em}
@@ -246,18 +248,13 @@ svg#gx-svg:active{cursor:grabbing}
 .gx-tip.on{opacity:1}
 /* edges */
 .gx-e{fill:none;stroke-linecap:round}
-.gx-e.e-flow{stroke:#099197;stroke-width:1.6;opacity:.8}
-.gx-e.e-handles{stroke:#a2b0ad;stroke-width:1;stroke-dasharray:1 4;opacity:.55}
 .gx-e.e-is{stroke:#a2b0ad;stroke-width:1;opacity:.35}
 .gx-e.e-has{stroke:#b5b1d8;stroke-width:1.2;stroke-dasharray:4 3;opacity:.7}
 .gx-e.dim{opacity:.07}
 .gx-e.hot{opacity:1;stroke:var(--iris);stroke-width:2}
-.gx-e.hot.e-flow{stroke:#2bb8ac}
 /* nodes */
 .gx-n{cursor:pointer;outline:none}
 .gx-n.dim{opacity:.16}
-.gx-n .gx-t{fill:var(--text);font-family:var(--mono);font-size:11px;letter-spacing:.03em;pointer-events:none}
-.gx-n.k-tool rect:first-child{fill:var(--panel2);stroke-width:1.5}
 .gx-n.k-type circle{fill:#0b7c8140;stroke:var(--ivory);stroke-width:1.5}
 .gx-n .gx-g{fill:var(--ivory);font-family:var(--mono);font-size:9px;font-weight:700;pointer-events:none}
 .gx-n.k-item circle:first-child{stroke-width:1}
@@ -270,7 +267,7 @@ svg#gx-svg:active{cursor:grabbing}
 .gx-n .gx-lbl{fill:var(--text);font-family:var(--mono);font-size:9.5px;pointer-events:none;paint-order:stroke;stroke:#121b1c;stroke-width:3px;stroke-linejoin:round}
 .gx-n .gx-lbl-i{display:none}
 svg.zin .gx-n .gx-lbl-i,.gx-n.hi .gx-lbl-i,.gx-n.sel .gx-lbl-i,.gx-n:hover .gx-lbl-i,.gx-n:focus-visible .gx-lbl-i{display:block}
-.gx-n.hi.k-tool rect:first-child,.gx-n.hi.k-type circle{stroke:var(--iris)}
+.gx-n.hi.k-type circle{stroke:var(--iris)}
 .gx-n.hit rect:first-child,.gx-n.hit circle:first-child{stroke:var(--paper);stroke-width:2.4}
 .gx-n:hover rect:first-child,.gx-n:focus-visible rect:first-child{fill:#0b7c81}
 .gx-n.sel rect:first-child{fill:var(--royal);stroke:var(--paper);stroke-width:2}
@@ -283,8 +280,6 @@ svg.zin .gx-n .gx-lbl-i,.gx-n.hi .gx-lbl-i,.gx-n.sel .gx-lbl-i,.gx-n:hover .gx-l
 
 .gx-rel{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-bottom:3px}
 .gx-rel>span{font-size:10px;color:var(--iris-dim)}
-.gx-groups{gap:10px!important;padding-left:8px;border-left:1px solid var(--line);margin-left:2px}
-.gx-groups .lg i{display:inline-block;width:9px;height:9px;border-radius:2px}
 svg.focus .gx-n.dim{opacity:.5}
 svg.focus .gx-e.dim{opacity:.25}
 /* ---------- workflow / steps ---------- */
@@ -510,10 +505,10 @@ code{font-family:var(--mono);color:var(--ivory)}
   <!-- 00 GRAPH -->
   <section class="view" id="v-graph">
     <div class="vhead"><span class="kicker">00</span><h2>Graph</h2></div>
-    <p class="vsub">The whole desk as one picture. Big boxes are <b>tools</b>, circles are the <b>artifact types</b> you start from, and your own case file and tracker entries hang off their type, joined to each other by what they share. Click anything to see where it leads, then open it.</p>
+    <p class="vsub">The whole desk as one picture. Circles are the <b>artifact types</b> you start from; your case file and tracker entries hang off their type, joined to each other by what they share. Click anything to see where it leads, then open it.</p>
     <div class="gx">
       <div class="gx-bar">
-        <input class="t" id="gx-q" type="search" placeholder="Find a tool, type or value   ( / )" aria-label="Find in the graph" autocomplete="off" spellcheck="false">
+        <input class="t" id="gx-q" type="search" placeholder="Find a type or value   ( / )" aria-label="Find in the graph" autocomplete="off" spellcheck="false">
         <span class="gx-hits" id="gx-hits" aria-live="polite"></span>
         <div class="gx-seg" role="group" aria-label="What to show"><button id="gx-m-all" class="on" type="button">Whole graph</button><button id="gx-m-focus" type="button">Focus</button></div>
         <label class="gx-depth">Depth<select class="t" id="gx-depth" aria-label="Focus depth"><option>1</option><option selected>2</option><option>3</option></select></label>
@@ -525,7 +520,7 @@ code{font-family:var(--mono);color:var(--ivory)}
       </div>
       <div class="gx-body">
         <div class="gx-stage" id="gx-stage">
-          <svg id="gx-svg" role="group" aria-label="Graph of tools, artifact types and your entries. Use Tab to move between nodes and Enter to select one."></svg>
+          <svg id="gx-svg" role="group" aria-label="Graph of artifact types and your entries. Use Tab to move between nodes and Enter to select one."></svg>
           <div class="gx-stats" id="gx-stats"></div>
           <div class="gx-legend" id="gx-legend"></div>
           <div class="gx-tip" id="gx-tip" role="status"></div>
@@ -538,7 +533,7 @@ code{font-family:var(--mono);color:var(--ivory)}
   <!-- 01 MAP -->
   <section class="view" id="v-map">
     <div class="vhead"><span class="kicker">01</span><h2>Domain map</h2></div>
-    <p class="vsub">Every branch is a pivot direction. Click a node to jump to its tools. The map exists so you can see what you have <em>not</em> checked yet, which is where most attribution gaps hide.</p>
+    <p class="vsub">Every branch is a pivot direction. Click a node to jump to its tools. The map exists so you can see what you have <em>not</em> checked yet, which is where most attribution gaps hide. Drag a node to rearrange the map.</p>
     <div class="mapwrap"><svg class="mm" id="mm" viewBox="0 0 1180 760" preserveAspectRatio="xMidYMid meet"></svg></div>
     <div class="grid g3" style="margin-top:14px">
       <div class="card" style="grid-column:1/-1">
@@ -1709,33 +1704,75 @@ const MAP={
 function drawMap(){
   const svg=$('#mm');if(!svg)return;
   const W=1180,H=760,cx=W/2,cy=H/2;
-  const ns='http://www.w3.org/2000/svg';
-  let out='';
   const nodes=[];
   const n=MAP.branches.length;
+  const root={x:cx,y:cy,label:'ARTIFACT',go:'pivot',cls:'root',w:128,h:38};
+  nodes.push(root);
+  const links=[];
   MAP.branches.forEach((b,i)=>{
     const a=(-90+(360/n)*i)*Math.PI/180;
-    const bx=cx+Math.cos(a)*198, by=cy+Math.sin(a)*168;
-    nodes.push({x:bx,y:by,label:b.k,go:b.go,cls:'br',w:Math.max(88,b.k.length*8+26)});
-    out+=`<path class="lk" d="M${cx} ${cy} Q ${(cx+bx)/2} ${(cy+by)/2} ${bx} ${by}"/>`;
+    const bx=cx+Math.cos(a)*200, by=cy+Math.sin(a)*172;
+    const bn={x:bx,y:by,label:b.k,go:b.go,cls:'br',w:Math.max(88,b.k.length*8+26),h:28};
+    nodes.push(bn);links.push({a:root,b:bn});
     const kn=b.kids.length;
     b.kids.forEach((k,j)=>{
-      const spread=44;
+      const spread=50;
       const ka=a+((j-(kn-1)/2)*(spread/kn)*Math.PI/180*1.6);
-      const kx=cx+Math.cos(ka)*352, ky=cy+Math.sin(ka)*300;
-      nodes.push({x:kx,y:ky,label:k[0],go:k[1],cls:'kid',w:Math.max(76,k[0].length*7.2+22)});
-      out+=`<path class="lk" d="M${bx} ${by} Q ${(bx+kx)/2} ${(by+ky)/2} ${kx} ${ky}"/>`;
+      const kx=cx+Math.cos(ka)*362, ky=cy+Math.sin(ka)*314;
+      const kidn={x:kx,y:ky,label:k[0],go:k[1],cls:'kid',w:Math.max(76,k[0].length*7.2+22),h:28};
+      nodes.push(kidn);links.push({a:bn,b:kidn});
     });
   });
-  out+=`<g class="node root" data-go="pivot"><rect x="${cx-64}" y="${cy-19}" width="128" height="38"/>
-    <text x="${cx}" y="${cy+4}" text-anchor="middle">ARTIFACT</text></g>`;
+  svg.innerHTML='';
+  const ns='http://www.w3.org/2000/svg';
+  const elns=(tag,attrs,parent)=>{const e=document.createElementNS(ns,tag);for(const k in attrs)if(attrs[k]!=null)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;};
+  const gLinks=elns('g',{},svg),gNodes=elns('g',{},svg);
+  const curve=l=>'M'+l.a.x+' '+l.a.y+' Q '+((l.a.x+l.b.x)/2)+' '+((l.a.y+l.b.y)/2)+' '+l.b.x+' '+l.b.y;
+  links.forEach(l=>{l.el=elns('path',{class:'lk',d:curve(l)},gLinks);});
+  const adjLinks=new Map();
+  const track=(node,l)=>{if(!adjLinks.has(node))adjLinks.set(node,[]);adjLinks.get(node).push(l);};
+  links.forEach(l=>{track(l.a,l);track(l.b,l);});
   nodes.forEach(nd=>{
-    out+=`<g class="node ${nd.cls}" data-go="${nd.go}">
-      <rect x="${nd.x-nd.w/2}" y="${nd.y-14}" width="${nd.w}" height="28"/>
-      <text x="${nd.x}" y="${nd.y+4}" text-anchor="middle">${esc(nd.label)}</text></g>`;
+    const g=elns('g',{class:'node '+nd.cls,'data-go':nd.go,transform:'translate('+nd.x+' '+nd.y+')'},gNodes);
+    elns('rect',{x:-nd.w/2,y:-(nd.h/2),width:nd.w,height:nd.h},g);
+    elns('text',{x:0,y:4},g).textContent=nd.label;
+    nd.el=g;
   });
-  svg.innerHTML=out;
-  $$('g.node',svg).forEach(g=>g.addEventListener('click',()=>go(g.dataset.go)));
+  /* ---- dragging: click-and-drag to reposition, plain click still navigates ---- */
+  const toSvgPoint=(clientX,clientY)=>{
+    const pt=svg.createSVGPoint();pt.x=clientX;pt.y=clientY;
+    const ctm=svg.getScreenCTM();if(!ctm)return{x:clientX,y:clientY};
+    return pt.matrixTransform(ctm.inverse());
+  };
+  let drag=null;
+  nodes.forEach(nd=>{
+    nd.el.addEventListener('pointerdown',e=>{
+      e.preventDefault();
+      const p=toSvgPoint(e.clientX,e.clientY);
+      drag={nd,sx:p.x,sy:p.y,ox:nd.x,oy:nd.y,moved:0};
+      nd.el.classList.add('dragging');
+      try{nd.el.setPointerCapture(e.pointerId);}catch(err){}
+    });
+  });
+  const onMove=e=>{
+    if(!drag)return;
+    const p=toSvgPoint(e.clientX,e.clientY);
+    const dx=p.x-drag.sx,dy=p.y-drag.sy;
+    drag.moved=Math.max(drag.moved,Math.hypot(dx,dy));
+    if(drag.moved>5){
+      drag.nd.x=drag.ox+dx;drag.nd.y=drag.oy+dy;
+      drag.nd.el.setAttribute('transform','translate('+drag.nd.x+' '+drag.nd.y+')');
+      (adjLinks.get(drag.nd)||[]).forEach(l=>l.el.setAttribute('d',curve(l)));
+    }
+  };
+  const onUp=e=>{
+    if(!drag)return;
+    const d=drag;drag=null;d.nd.el.classList.remove('dragging');
+    if(d.moved<=5)go(d.nd.go);
+  };
+  svg.addEventListener('pointermove',onMove);
+  svg.addEventListener('pointerup',onUp);
+  svg.addEventListener('pointercancel',onUp);
 }
 /* ==========================================================================
    INTELSCOPE - tools
@@ -4525,21 +4562,14 @@ function wireDerivedActions(root){
 }
 
 /* ==================== 00 GRAPH (navigation) ====================
-   One picture of the whole desk. Tools are the big labelled boxes, artifact types are the
-   circles ("I have an IP"), and the case file and IOC tracker entries hang off the type they
-   belong to, joined to each other by what they share (parent domain, /24, mailbox).
+   One picture of your artifacts. Circles are the artifact types ("I have an IP"), and the
+   case file and IOC tracker entries hang off the type they belong to, joined to each other
+   by what they share (parent domain, /24, mailbox).
    Click a node to read where it leads; Open takes you there. Vanilla SVG, no network. */
 const GX=(()=>{
   const SVGNS='http://www.w3.org/2000/svg';
-  const GCOL={'Orient':'#099197','Collect':'#ebd3a2','Case work':'#c5a56e','Reference':'#b5b1d8','Setup':'#a2b0ad'};
   const VCOL={malicious:'#c5a56e',suspicious:'#ebd3a2',low:'#b5b1d8',unknown:'#a2b0ad',benign:'#00978d'};
-  /* the usual order of work, as arrows between tools */
-  const FLOWS=[['map','pivot'],['pivot','triage'],['triage','tracker'],['tracker','case'],['pivot','search'],
-    ['pivot','social'],['pivot','email'],['pivot','image'],['pivot','geo'],['pivot','network'],['pivot','dark'],
-    ['email','social'],['image','geo'],['network','triage'],['dark','note'],['note','crypto'],['note','lab'],
-    ['lab','crypto'],['crypto','case'],['search','case'],['social','case'],['geo','case'],['dark','case'],
-    ['play','pivot'],['lib','search'],['opsec','play'],['keys','triage']];
-  /* which tools take which kind of artifact */
+  /* which tools take which kind of artifact (used to size the type circles) */
   const TYPEVIEWS={ip:['network','triage','pivot'],cidr:['network','pivot'],domain:['network','triage','pivot'],
     url:['triage','pivot','search'],hash:['triage','lab','pivot'],email:['email','pivot','search'],
     username:['social','search','pivot'],btc:['crypto','pivot'],eth:['crypto','pivot'],xmr:['crypto','pivot'],
@@ -4567,7 +4597,7 @@ const GX=(()=>{
     ['username','@medusa_support','unknown',null,'Handle given in the note'],
     ['btc','bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq','unknown',null,'Payment address']];
 
-  const L0={tools:true,types:true,items:true,links:true,all:false,example:false};
+  const L0={types:true,items:true,links:true,all:false,example:false};
   const saved=(()=>{try{return stGet('graph',{})||{};}catch(e){return {};}})();
   let L=Object.assign({},L0,saved.layers||{}),mode=saved.mode==='focus'?'focus':'all',depth=[1,2,3].includes(saved.depth)?saved.depth:2;
   let N=[],E=[],byId=new Map(),adj=new Map(),vis=new Set(),visN=[],visE=[],POS=new Map();
@@ -4576,7 +4606,6 @@ const GX=(()=>{
   const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const el=(tag,attrs,parent)=>{const e=document.createElementNS(SVGNS,tag);for(const k in attrs)if(attrs[k]!=null)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;};
-  const firstSentence=t=>{t=String(t||'').replace(/\s+/g,' ').trim();const m=t.match(/^.{20,170}?[.!?](\s|$)/);return m?m[0].trim():t.slice(0,170);};
   const short=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
   const rnd=(()=>{let s=20261130;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};})();
 
@@ -4591,20 +4620,8 @@ const GX=(()=>{
   }
   function build(){
     N=[];E=[];byId=new Map();adj=new Map();truncated=0;
-    const tools=[];
-    $$('.navgroup').forEach(g=>{
-      const gl=$('.gl',g).textContent.trim();
-      $$('[data-go]',g).forEach(b=>{
-        const id=b.dataset.go;if(id==='graph'||!$('#v-'+id))return;
-        const sub=$('#v-'+id+' .vsub');
-        tools.push(addNode({id:'v:'+id,kind:'tool',view:id,label:b.lastChild.textContent.trim(),group:gl,
-          desc:firstSentence(sub&&sub.textContent),idx:($('.idx',b)||{}).textContent||''}));
-      });
-    });
-    FLOWS.forEach(([a,b])=>{if(byId.has('v:'+a)&&byId.has('v:'+b))addEdge('v:'+a,'v:'+b,'flow');});
     Object.keys(TYPEVIEWS).forEach(t=>{
       addNode({id:'t:'+t,kind:'type',type:t,label:TNAME[t],count:0});
-      TYPEVIEWS[t].forEach(v=>{if(byId.has('v:'+v))addEdge('t:'+t,'v:'+v,'handles');});
     });
     const items=new Map(),derived=new Map();
     const item=(type,value)=>{
@@ -4637,25 +4654,13 @@ const GX=(()=>{
     });
     N.forEach(n=>{n.deg=adj.get(n.id).size;});
     byId.forEach(n=>{const p=POS.get(n.id);if(p){n.x=p.x;n.y=p.y;n.seeded=true;}});
-    seed(tools);
+    seed();
   }
-  function seed(tools){
-    const groups=[...new Set(tools.map(t=>t.group))],R=300,AX=1.5;
-    const per={};tools.forEach(t=>{(per[t.group]=per[t.group]||[]).push(t);});
-    groups.forEach((g,gi)=>{
-      const a0=-Math.PI/2+gi*2*Math.PI/groups.length;
-      per[g].forEach((t,i)=>{t.anchor={x:Math.cos(a0)*R*AX,y:Math.sin(a0)*R};
-        if(!t.seeded){const sp=(i-(per[g].length-1)/2)*0.17;t.x=Math.cos(a0+sp)*(R+(i%2?34:-34))*AX;t.y=Math.sin(a0+sp)*(R+(i%2?34:-34));}});
-    });
+  function seed(){
     const tys=N.filter(n=>n.kind==='type'&&!n.seeded);
-    tys.forEach(n=>{
-      const vs=[...adj.get(n.id).keys()].map(id=>byId.get(id)).filter(m=>m.kind==='tool');
-      let ax=vs.reduce((s2,m)=>s2+m.x/AX,0)/(vs.length||1),ay=vs.reduce((s2,m)=>s2+m.y,0)/(vs.length||1);
-      n.ang=Math.atan2(ay,ax)+(rnd()-.5)*.25;
-    });
-    tys.sort((a,b)=>a.ang-b.ang).forEach((n,i)=>{
-      const a=-Math.PI+(i+.5)*2*Math.PI/tys.length;   /* spread evenly, keeping the order of their direction */
-      n.x=Math.cos(a)*165*AX+(rnd()-.5)*10;n.y=Math.sin(a)*165+(rnd()-.5)*10;
+    tys.forEach((n,i)=>{
+      const a=-Math.PI/2+i*2*Math.PI/tys.length;
+      n.x=Math.cos(a)*180+(rnd()-.5)*10;n.y=Math.sin(a)*180+(rnd()-.5)*10;
     });
     ['item','derived'].forEach(k=>N.filter(n=>n.kind===k&&!n.seeded).forEach(n=>{
       const ps=[...adj.get(n.id).keys()].map(id=>byId.get(id));
@@ -4672,7 +4677,7 @@ const GX=(()=>{
       for(let d=0;d<depth;d++){const nx=[];ring.forEach(id=>adj.get(id).forEach((_,o)=>{if(!vis.has(o)){vis.add(o);nx.push(o);}}));ring=nx;}
     }else{
       N.forEach(n=>{
-        const ok=n.kind==='tool'?L.tools:n.kind==='type'?L.types:n.kind==='item'?L.items:(L.all||(L.links&&n.deg>=2));
+        const ok=n.kind==='type'?L.types:n.kind==='item'?L.items:(L.all||(L.links&&n.deg>=2));
         if(ok)vis.add(n.id);
       });
     }
@@ -4681,24 +4686,15 @@ const GX=(()=>{
   }
 
   /* ---------- drawing ---------- */
-  function radius(n){return n.kind==='tool'?n.w/2:n.r;}
-  function edgeDist(n,ux,uy){
-    if(n.kind!=='tool')return n.r;
-    return Math.min((n.w/2)/(Math.abs(ux)||1e-6),13/(Math.abs(uy)||1e-6));
-  }
+  function radius(n){return n.r;}
   function mkNodes(){
     gE.textContent='';gN.textContent='';
     E.forEach(e=>{
-      e.el=el('line',{class:'gx-e e-'+e.kind,'marker-end':e.kind==='flow'?'url(#gx-arrow)':null},gE);
+      e.el=el('line',{class:'gx-e e-'+e.kind},gE);
     });
     N.forEach(n=>{
       const g=el('g',{class:'gx-n k-'+n.kind,tabindex:0,role:'button','data-id':n.id,'aria-label':aria(n)},gN);
-      if(n.kind==='tool'){
-        n.w=Math.max(74,n.label.length*6.6+26);
-        el('rect',{x:-n.w/2,y:-13,width:n.w,height:26,rx:4,stroke:GCOL[n.group]||'#a2b0ad'},g);
-        el('rect',{x:-n.w/2,y:-13,width:4,height:26,rx:2,fill:GCOL[n.group]||'#a2b0ad',class:'gx-bar4'},g);
-        el('text',{class:'gx-t',x:2,y:4,'text-anchor':'middle'},g).textContent=n.label;
-      }else if(n.kind==='type'){
+      if(n.kind==='type'){
         n.r=16+Math.min(9,Math.sqrt(n.count)*3);
         el('circle',{r:n.r},g);
         el('text',{class:'gx-g',y:3,'text-anchor':'middle'},g).textContent=TGLYPH[n.type];
@@ -4724,14 +4720,14 @@ const GX=(()=>{
     if(t)el('text',{class:'gx-vg',y:2.8,'text-anchor':'middle'},g).textContent=t;
   }
   function aria(n){
-    return n.kind==='tool'?'Tool: '+n.label+', '+n.group:n.kind==='type'?'Artifact type: '+n.label:
+    return n.kind==='type'?'Artifact type: '+n.label:
       (n.kind==='item'?'Entry: ':'Derived: ')+n.label+(n.verdict?', '+n.verdict:'');
   }
   function draw(){
     visN.forEach(n=>n.el.setAttribute('transform','translate('+n.x.toFixed(1)+' '+n.y.toFixed(1)+')'));
     visE.forEach(e=>{
       const a=byId.get(e.a),b=byId.get(e.b);let dx=b.x-a.x,dy=b.y-a.y;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
-      const sa=edgeDist(a,dx,dy)+1,sb=edgeDist(b,dx,dy)+(e.kind==='flow'?3:1);
+      const sa=radius(a)+1,sb=radius(b)+1;
       e.el.setAttribute('x1',(a.x+dx*sa).toFixed(1));e.el.setAttribute('y1',(a.y+dy*sa).toFixed(1));
       e.el.setAttribute('x2',(b.x-dx*sb).toFixed(1));e.el.setAttribute('y2',(b.y-dy*sb).toFixed(1));
     });
@@ -4739,7 +4735,7 @@ const GX=(()=>{
   function applyVis(){
     N.forEach(n=>{n.el.style.display=vis.has(n.id)?'':'none';});
     E.forEach(e=>{e.el.style.display=(vis.has(e.a)&&vis.has(e.b))?'':'none';});
-    $('#gx-stats').textContent=visN.filter(n=>n.kind==='tool').length+' tools · '+visN.filter(n=>n.kind==='type').length+
+    $('#gx-stats').textContent=visN.filter(n=>n.kind==='type').length+
       ' types · '+visN.filter(n=>n.kind==='item').length+' entries · '+visN.filter(n=>n.kind==='derived').length+' shared links'+
       (truncated?' · '+truncated+' more not drawn':'');
   }
@@ -4769,8 +4765,8 @@ const GX=(()=>{
   }
 
   /* ---------- layout (a small force simulation) ---------- */
-  const CHG={tool:1.7,type:1.2,item:.7,derived:.55};
-  const SPR={flow:[170,.028],handles:[190,.03],is:[62,.1],has:[54,.08]};
+  const CHG={type:1.2,item:.7,derived:.55};
+  const SPR={is:[62,.1],has:[54,.08]};
   function step(){
     const a=alpha,V=visN,SP=mode==='focus'?1.7:1,RP=mode==='focus'?2.2:1;
     for(let i=0;i<V.length;i++){
@@ -4780,7 +4776,7 @@ const GX=(()=>{
         if(d2>260000*RP)continue;if(d2<1){dx=rnd()-.5;dy=rnd()-.5;d2=1;}
         const d=Math.sqrt(d2),f=2300*RP*CHG[p.kind]*CHG[q.kind]/d2*a,fx=dx/d*f,fy=dy/d*f;
         p.vx+=fx;p.vy+=fy;q.vx-=fx;q.vy-=fy;
-        const min=radius(p)+radius(q)+(p.kind==='tool'||q.kind==='tool'?12:p.kind==='type'&&q.kind==='type'?34:p.kind==='type'||q.kind==='type'?22:8);
+        const min=radius(p)+radius(q)+(p.kind==='type'&&q.kind==='type'?34:p.kind==='type'||q.kind==='type'?22:8);
         if(d<min){const o=(min-d)/d*.5*Math.min(1,a+.3);p.vx+=dx*o;p.vy+=dy*o;q.vx-=dx*o;q.vy-=dy*o;}
       }
     }
@@ -4792,7 +4788,6 @@ const GX=(()=>{
     V.forEach(n=>{
       if(n.fixed)return;
       n.vx-=n.x*.003*a;n.vy-=n.y*.005*a;
-      if(n.kind==='tool'&&n.anchor&&mode==='all'){n.vx+=(n.anchor.x-n.x)*.012*a;n.vy+=(n.anchor.y-n.y)*.012*a;}
       n.vx*=.8;n.vy*=.8;n.x+=n.vx;n.y+=n.vy;POS.set(n.id,{x:n.x,y:n.y});
     });
   }
@@ -4816,7 +4811,7 @@ const GX=(()=>{
   /* ---------- selection and the side panel ---------- */
   function select(id,o){
     o=o||{};if(!byId.has(id))return;
-    if(!vis.has(id)){const n=byId.get(id);L[n.kind==='tool'?'tools':n.kind==='type'?'types':n.kind==='item'?'items':'all']=true;relayout(.4,false);syncUi();}
+    if(!vis.has(id)){const n=byId.get(id);L[n.kind==='type'?'types':n.kind==='item'?'items':'all']=true;relayout(.4,false);syncUi();}
     selId=id;
     if(!o.nohist){hist=hist.slice(0,histPos+1);if(hist[hist.length-1]!==id)hist.push(id);histPos=hist.length-1;}
     if(mode==='focus'){focusId=id;relayout(.6,true);}else paint();
@@ -4831,7 +4826,7 @@ const GX=(()=>{
     if(!n){
       const none=!N.some(x=>x.kind==='item');
       box.innerHTML='<h3><span class="dot"></span>How to read this</h3>'+
-        '<p class="note">Big boxes are <b>tools</b>, coloured by group. Circles are <b>artifact types</b>: start from the one you are holding. Small marks are <b>your entries</b>, linked by what they share.</p>'+
+        '<p class="note">Circles are <b>artifact types</b>: start from the one you are holding. Small marks are <b>your entries</b>, linked by what they share.</p>'+
         '<p class="note">Click a node to see where it leads. <b>Open</b> takes you to the tool. <b>Focus</b> shows just the neighbourhood of one node.</p>'+
         (none?'<p class="note">Nothing logged yet. Entries from the IOC tracker and the case file appear here, joined to each other by a shared parent domain, /24 or mailbox. Turn on <b>Example data</b> to see how.</p>':'')+
         '<h3 style="margin-top:14px"><span class="dot"></span>Start from</h3><div>'+
@@ -4839,23 +4834,13 @@ const GX=(()=>{
       return;
     }
     let h='';
-    if(n.kind==='tool'){
-      const out=nbrs(n,(m,r)=>m.kind==='tool'&&r.kind==='flow'&&!r.rev),inn=nbrs(n,(m,r)=>m.kind==='tool'&&r.kind==='flow'&&r.rev),ty=nbrs(n,m=>m.kind==='type');
-      h+='<div class="gx-kick" style="color:'+GCOL[n.group]+'">'+esc(n.group)+' · '+esc(n.idx)+'</div><h3 class="gx-h">'+esc(n.label)+'</h3><p class="note">'+esc(n.desc)+'</p>'+
-        '<div class="row"><button class="btn p" data-gx-do="open">Open '+esc(n.label)+'</button><button class="btn" data-gx-do="focus">Focus</button></div>';
-      if(out.length)h+='<h4>Leads to</h4>'+out.map(x=>chip(x.n.id,x.n.label)).join('');
-      if(inn.length)h+='<h4>Comes from</h4>'+inn.map(x=>chip(x.n.id,x.n.label)).join('');
-      if(ty.length)h+='<h4>Takes these artifacts</h4>'+ty.map(x=>chip(x.n.id,x.n.label)).join('');
-      if(n.view==='tracker')h+='<p class="note" style="margin-top:10px">'+tkDoc().entries.length+' rows tracked.</p>';
-      if(n.view==='case')h+='<p class="note" style="margin-top:10px">'+CASE.length+' entries logged.</p>';
-    }else if(n.kind==='type'){
-      const tl=nbrs(n,m=>m.kind==='tool'),it=nbrs(n,m=>m.kind==='item');
-      h+='<div class="gx-kick">Artifact type</div><h3 class="gx-h">'+esc(n.label)+'</h3><p class="note">Tools that take a '+esc(n.label.toLowerCase())+':</p>'+
-        '<div>'+tl.map(x=>chip(x.n.id,x.n.label)).join('')+'</div>'+
+    if(n.kind==='type'){
+      const it=nbrs(n,m=>m.kind==='item');
+      h+='<div class="gx-kick">Artifact type</div><h3 class="gx-h">'+esc(n.label)+'</h3>'+
         '<div class="row"><button class="btn" data-gx-do="focus">Focus</button></div>'+
         '<h4>Your entries ('+it.length+')</h4>'+(it.length?it.slice(0,40).map(x=>chip(x.n.id,short(x.n.label,34),vmark(x.n))).join('')+(it.length>40?'<p class="note">and '+(it.length-40)+' more</p>':''):'<p class="note">None yet.</p>');
     }else{
-      const isItem=n.kind==='item',trk=n.trk||[],cs=n.case||[],tl=nbrs(adjType(n),m=>m.kind==='tool'),rel=nbrs(n,m=>m.kind==='item'||m.kind==='derived');
+      const isItem=n.kind==='item',trk=n.trk||[],cs=n.case||[],rel=nbrs(n,m=>m.kind==='item'||m.kind==='derived');
       h+='<div class="gx-kick">'+(isItem?(n.current?'Artifact bar':'Entry'):'Found inside another value')+' · '+esc(TNAME[n.type])+'</div>'+
         '<h3 class="gx-h gx-val">'+esc(n.label)+'</h3><div>'+vbadge(n)+(n.example?' <span class="badge">example, not saved</span>':'')+
         (trk.length?' <span class="badge">tracker</span>':'')+(cs.length?' <span class="badge">case file</span>':'')+'</div>';
@@ -4870,12 +4855,10 @@ const GX=(()=>{
         (isItem?'':'<button class="btn" data-gx-do="log">Log to case</button>')+
         '<button class="btn" data-gx-do="focus">Focus</button><button class="btn" data-gx-do="copy">Copy</button></div>';
       if(rel.length)h+='<h4>Connected</h4>'+rel.map(x=>'<div class="gx-rel">'+chip(x.n.id,short(x.n.label,30),vmark(x.n))+(x.r.why?'<span>'+esc(x.r.why)+'</span>':'')+'</div>').join('');
-      if(tl.length)h+='<h4>Tools for this</h4>'+tl.map(x=>chip(x.n.id,x.n.label)).join('');
       if(trk.length||cs.length)h+='<div class="row">'+(trk.length?'<button class="btn sm" data-gx-do="gotracker">Open in tracker</button>':'')+(cs.length?'<button class="btn sm" data-gx-do="gocase">Open in case file</button>':'')+'</div>';
     }
     box.innerHTML=h;
   }
-  const adjType=n=>byId.get('t:'+n.type)||n;
   const vmark=n=>n.kind==='item'&&n.verdict?'<span class="gx-dot" style="background:'+VCOL[n.verdict]+'"></span>':'';
   function crumbs(){
     const c=$('#gx-crumbs');
@@ -4885,8 +4868,7 @@ const GX=(()=>{
   function act(name){
     const n=byId.get(selId);if(!n)return;
     const send=()=>{$('#q').value=n.value;classify();};
-    if(name==='open'&&n.kind==='tool')go(n.view);
-    else if(name==='pivot'){send();pivot();}
+    if(name==='pivot'){send();pivot();}
     else if(name==='triage'){send();if($('#qtriage').disabled)toast('Triage takes an IP, domain, URL or hash');else trSend([n.value]);}
     else if(name==='copy'&&n.value)copy(n.value);
     else if(name==='log'){addCase(n.value,n.type,'Logged from the graph');show();}
@@ -4920,22 +4902,20 @@ const GX=(()=>{
   function legend(){
     const sw=(inner,cap)=>'<span class="lg"><svg viewBox="-12 -12 24 24" width="20" height="20">'+inner+'</svg>'+cap+'</span>';
     $('#gx-legend').innerHTML=
-      sw('<rect x="-10" y="-6" width="20" height="12" rx="2" fill="#1f2d2e" stroke="#099197" stroke-width="1.5"/>','Tool')+
       sw('<circle r="8" fill="#0b7c8155" stroke="#ebd3a2" stroke-width="1.5"/>','Type')+
       sw('<circle r="6" fill="#c5a56e"/><path d="M8 1l3.5 7h-7zM4.5 8L8 15H1zM11.5 8L15 15H8z" transform="translate(-4 -4) scale(.5)" fill="#121b1c"/>','Malicious')+
       sw('<circle r="6" fill="#a2b0ad"/><text y="3" text-anchor="middle" font-size="8" fill="#121b1c">?</text>','Unknown')+
       sw('<circle r="6" fill="#00978d"/><text y="3" text-anchor="middle" font-size="8" fill="#121b1c">✓</text>','Benign')+
       sw('<rect x="-5" y="-5" width="10" height="10" transform="rotate(45)" fill="#182223" stroke="#ebd3a2"/>','Case entry')+
-      sw('<circle r="5" fill="none" stroke="#b5b1d8" stroke-dasharray="2 2"/>','Shared link')+
-      '<span class="lg gx-groups">'+Object.keys(GCOL).map(g=>'<span class="lg"><i style="background:'+GCOL[g]+'"></i>'+g+'</span>').join('')+'</span>';
+      sw('<circle r="5" fill="none" stroke="#b5b1d8" stroke-dasharray="2 2"/>','Shared link');
   }
 
   /* ---------- wiring (once) ---------- */
   function wire(){
     svg=$('#gx-svg');stage=$('#gx-stage');
-    svg.innerHTML='<defs><marker id="gx-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#099197"/></marker></defs>';
+    svg.innerHTML='';
     vp=el('g',{id:'gx-vp'},svg);gE=el('g',{},vp);gN=el('g',{},vp);
-    const layers=[['tools','Tools'],['types','Types'],['items','Entries'],['links','Shared links'],['all','All derived'],['example','Example data']];
+    const layers=[['types','Types'],['items','Entries'],['links','Shared links'],['all','All derived'],['example','Example data']];
     $('#gx-layers').innerHTML=layers.map(l=>'<button class="chip" data-l="'+l[0]+'" aria-pressed="false">'+l[1]+'</button>').join('');
     $('#gx-layers').addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b)return;const k=b.dataset.l;L[k]=!L[k];
@@ -4959,7 +4939,7 @@ const GX=(()=>{
       }
     });
     const up=e=>{
-      if(drag){const n=drag.n;drag=null;if(moved<=4){const now=Date.now(),again=lastId===n.id&&now-lastT<400;lastId=n.id;lastT=now;select(n.id);if(again)act(n.kind==='tool'?'open':'pivot');}}
+      if(drag){const n=drag.n;drag=null;if(moved<=4){const now=Date.now(),again=lastId===n.id&&now-lastT<400;lastId=n.id;lastT=now;select(n.id);if(again)act('pivot');}}
       else if(pan){pan=null;if(moved<=4&&selId&&!e.target.closest('.gx-n')){selId=null;paint();side();}}
     };
     svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',()=>{drag=null;pan=null;});
@@ -4981,7 +4961,7 @@ const GX=(()=>{
     $('#gx-fit').addEventListener('click',()=>{fit();paint();});
     $('#gx-in').addEventListener('click',()=>{const r=svg.getBoundingClientRect();zoomAt(1.3,r.width/2,r.height/2);paint();});
     $('#gx-out').addEventListener('click',()=>{const r=svg.getBoundingClientRect();zoomAt(1/1.3,r.width/2,r.height/2);paint();});
-    $('#gx-reset').addEventListener('click',()=>{POS.clear();N.forEach(n=>{n.seeded=false;n.fixed=false;});seed(N.filter(n=>n.kind==='tool'));heat(1,true);relayout(1,true);});
+    $('#gx-reset').addEventListener('click',()=>{POS.clear();N.forEach(n=>{n.seeded=false;n.fixed=false;});seed();heat(1,true);relayout(1,true);});
     $('#gx-m-all').addEventListener('click',()=>setMode('all'));
     $('#gx-m-focus').addEventListener('click',()=>setMode('focus'));
     $('#gx-depth').addEventListener('change',e=>{depth=+e.target.value;syncUi();relayout(.6,true);});
@@ -4998,7 +4978,7 @@ const GX=(()=>{
   function tip(id,p){
     const t=$('#gx-tip');if(!id||!p){t.classList.remove('on');return;}
     const n=byId.get(id);
-    t.textContent=(n.kind==='tool'?n.group+': ':n.kind==='type'?'Type: ':'')+n.label+(n.verdict?' ('+n.verdict+')':'');
+    t.textContent=(n.kind==='type'?'Type: ':'')+n.label+(n.verdict?' ('+n.verdict+')':'');
     t.style.left=Math.min(p.x+14,stage.clientWidth-230)+'px';t.style.top=(p.y+14)+'px';t.classList.add('on');
   }
 
