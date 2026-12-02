@@ -42,7 +42,7 @@ TERMINAL = TerminalTheme(_rgb("#182223"), _rgb("#f3ead6"), ansi, ansi)
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-DASHBOARD = ROOT / "src" / "intelscope" / "web" / "dashboard.html"
+DASHBOARD = ROOT / "dashboard.html"
 
 
 def main() -> None:

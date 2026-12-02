@@ -17,6 +17,7 @@ import threading
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -48,7 +49,11 @@ class ApiError(Exception):
 
 
 def dashboard_html() -> bytes:
-    return resources.files("intelscope").joinpath("web/dashboard.html").read_bytes()
+    # Installed wheels carry the page inside the package; a source checkout keeps it in the repo root.
+    packaged = resources.files("intelscope").joinpath("web/dashboard.html")
+    if packaged.is_file():
+        return packaged.read_bytes()
+    return (Path(__file__).resolve().parents[2] / "dashboard.html").read_bytes()
 
 
 def provider_status(providers: list[Any]) -> list[dict[str, Any]]:

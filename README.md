@@ -53,7 +53,7 @@ intelscope serve --open        # live lookups with your API keys
 intelscope serve --demo        # same UI on canned data, no keys, no network
 ```
 
-Or just open `src/intelscope/web/dashboard.html` in a browser. Without the server it still
+Or just open `dashboard.html` (in the repo root) in a browser. Without the server it still
 parses, filters and exports indicators and runs every offline tool; it only lacks live
 lookups. You can also load the output of `intelscope --format json` with **Import CLI JSON**.
 
@@ -354,10 +354,10 @@ input ─▶ refang + classify ─▶ dedupe ─▶ allowlist ─▶ cache ─�
 ```
 
 ```
+dashboard.html        the single-file dashboard (open it directly, or `intelscope serve`)
 src/intelscope/
 ├── cli.py            argument parsing, progress, exit codes, `serve`
 ├── server.py         local dashboard + enrichment API (127.0.0.1 only)
-├── web/dashboard.html  the single-file dashboard
 ├── detect.py         refanging and IOC type detection
 ├── allowlist.py      known-benign filtering
 ├── enrich.py         thread pool fan-out, error isolation
