@@ -10,13 +10,15 @@ from urllib.parse import urlsplit
 from intelscope.models import IOC, IOCType
 
 _REFANG_RULES: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\[\s*\.\s*\]|\(\s*\.\s*\)|\{\s*\.\s*\}|\[dot\]|\(dot\)", re.I), "."),
+    (re.compile(r"\[\s*\\?\.\s*\]|\(\s*\\?\.\s*\)|\{\s*\.\s*\}|\[dot\]|\(dot\)", re.I), "."),
     (re.compile(r"\[\s*:\s*\]"), ":"),
     (re.compile(r"\[/\]"), "/"),
     (re.compile(r"^h(?:xx|\*\*)p(s?)(?=\[?:)", re.I), r"http\1"),
     (re.compile(r"^fxp(?=\[?:)", re.I), "ftp"),
 ]
 
+_ESCAPED = re.compile(r"\\(?=[\[\](){}])")
+_ESCAPED_DOT = re.compile(r"(\d)\\\.(?=\d)")
 _DOMAIN_RE = re.compile(
     r"^(?=.{4,253}$)"
     r"(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\.)+"
@@ -44,6 +46,8 @@ _INLINE_COMMENT = re.compile(r"\s#")
 def refang(value: str) -> str:
     """Undo common defanging, e.g. ``hxxps://evil[.]com`` -> ``https://evil.com``."""
     value = value.strip().strip("\"'<>")
+    value = _ESCAPED.sub("", value)  # Markdown-escaped defanging: 127\[.\]0\[.\]0\[.\]1
+    value = _ESCAPED_DOT.sub(r"\1.", value)
     for pattern, replacement in _REFANG_RULES:
         value = pattern.sub(replacement, value)
     return value

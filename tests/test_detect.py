@@ -52,3 +52,23 @@ def test_parse_iocs_dedupes_and_skips_comments():
     iocs, rejected = parse_iocs(lines)
     assert [i.value for i in iocs] == ["1.2.3.4", "evil.com"]
     assert rejected == ["not_an_ioc"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        r"127\[.\]0\[.\]0\[.\]1",
+        r"127\[\.\]0\[\.\]0\[\.\]1",
+        r"127\.0\.0\.1",
+        r"127\(.\)0\(.\)0\(.\)1",
+        "127[.]0[.]0[.]1",
+    ],
+)
+def test_refang_markdown_escaped_dots(raw):
+    assert refang(raw) == "127.0.0.1"
+    result = classify(raw)
+    assert result is not None and result.value == "127.0.0.1"
+
+
+def test_refang_markdown_escaped_domain_and_url():
+    assert refang(r"hxxps://evil\[.\]example\[.\]com/a") == "https://evil.example.com/a"
