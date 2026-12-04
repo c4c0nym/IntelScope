@@ -395,7 +395,14 @@ pytest          # all provider calls are mocked, no network needed
 ruff check .
 ```
 
-CI runs lint and tests on Python 3.10–3.12 for every push.
+The dashboard has a browser smoke test (Playwright + Chromium, no real network calls):
+
+```bash
+pip install -e ".[dev,e2e]" && python -m playwright install chromium
+pytest -m e2e
+```
+
+CI runs lint and tests on Python 3.10–3.12 for every push, and the dashboard smoke test in a separate job.
 
 ## Roadmap
 
