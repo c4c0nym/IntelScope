@@ -1,0 +1,99 @@
+{
+  "type": "bundle",
+  "id": "bundle--<UUID4>",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--ef42c383-1514-5df5-9968-ea861fe84242",
+      "created": "<TIMESTAMP>",
+      "modified": "<TIMESTAMP>",
+      "name": "IntelScope",
+      "identity_class": "system"
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--b659cd43-3b50-5172-9af0-a8bd96eabd4d",
+      "created_by_ref": "identity--ef42c383-1514-5df5-9968-ea861fe84242",
+      "created": "<TIMESTAMP>",
+      "modified": "<TIMESTAMP>",
+      "name": "Malicious ipv4: 198.51.100.23",
+      "description": "abuseipdb: 100% abuse confidence, 1,284 reports (90d) \u00b7 ExampleHost / NL; virustotal: 7/94 engines malicious, 2 suspicious; threatfox: 1 ThreatFox indicator \u00b7 ExampleLoader \u00b7 botnet C2 \u00b7 confidence 85%; asn: AS64500 EXAMPLE-BULLETPROOF is on Spamhaus ASN-DROP; opencti: known observable \u00b7 score 80 \u00b7 labels: c2, tlp-amber; greynoise: classified malicious (mass scanning); censys: threat label c2 \u00b7 ports 22, 3389, 8443 \u00b7 ssh, rdp, http \u00b7 AS64500 EXAMPLE-BULLETPROOF",
+      "indicator_types": [
+        "malicious-activity"
+      ],
+      "pattern": "[ipv4-addr:value = '198.51.100.23']",
+      "pattern_type": "stix",
+      "pattern_version": "2.1",
+      "valid_from": "<TIMESTAMP>",
+      "confidence": 100,
+      "labels": [
+        "malicious"
+      ]
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--0663c0c1-7bf1-541a-8971-ae9738eab6b4",
+      "created_by_ref": "identity--ef42c383-1514-5df5-9968-ea861fe84242",
+      "created": "<TIMESTAMP>",
+      "modified": "<TIMESTAMP>",
+      "name": "Malicious url: http://update-check.cdn-delivery.test/payload/inv_2291.exe",
+      "description": "virustotal: 18/96 engines malicious \u00b7 trojan.agenttesla; urlhaus: malware_download URL, online \u00b7 AgentTesla, exe; threatfox: 1 ThreatFox indicator \u00b7 AgentTesla \u00b7 payload delivery \u00b7 confidence 75%; urlscan: 4 public scans \u00b7 latest 2026-11-20 \u00b7 verdict: malicious",
+      "indicator_types": [
+        "malicious-activity"
+      ],
+      "pattern": "[url:value = 'http://update-check.cdn-delivery.test/payload/inv_2291.exe']",
+      "pattern_type": "stix",
+      "pattern_version": "2.1",
+      "valid_from": "<TIMESTAMP>",
+      "confidence": 100,
+      "labels": [
+        "malicious"
+      ]
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--4f9d08cf-4dbb-560a-82b1-344e3a87c3b9",
+      "created_by_ref": "identity--ef42c383-1514-5df5-9968-ea861fe84242",
+      "created": "<TIMESTAMP>",
+      "modified": "<TIMESTAMP>",
+      "name": "Malicious md5: 44d88612fea8a8f36de82e1278abb02f",
+      "description": "virustotal: 61/72 engines malicious \u00b7 eicar/test-file",
+      "indicator_types": [
+        "malicious-activity"
+      ],
+      "pattern": "[file:hashes.MD5 = '44d88612fea8a8f36de82e1278abb02f']",
+      "pattern_type": "stix",
+      "pattern_version": "2.1",
+      "valid_from": "<TIMESTAMP>",
+      "confidence": 100,
+      "labels": [
+        "malicious"
+      ]
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--b2023ba5-002b-5c75-832e-978bf9328397",
+      "created_by_ref": "identity--ef42c383-1514-5df5-9968-ea861fe84242",
+      "created": "<TIMESTAMP>",
+      "modified": "<TIMESTAMP>",
+      "name": "Suspicious domain: secure-login-micros0ft.test",
+      "description": "virustotal: 4/94 engines malicious; urlscan: 9 public scans \u00b7 latest 2026-11-22 \u00b7 impersonates Microsoft; rdap: registered 2026-11-22 (3 days ago) \u00b7 Example Registrar Inc.",
+      "indicator_types": [
+        "anomalous-activity"
+      ],
+      "pattern": "[domain-name:value = 'secure-login-micros0ft.test']",
+      "pattern_type": "stix",
+      "pattern_version": "2.1",
+      "valid_from": "<TIMESTAMP>",
+      "confidence": 48,
+      "labels": [
+        "suspicious"
+      ]
+    }
+  ]
+}

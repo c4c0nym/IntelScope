@@ -1,0 +1,739 @@
+{
+  "tool": "IntelScope 0.3.0",
+  "generated": "<TIMESTAMP>",
+  "count": 8,
+  "results": [
+    {
+      "ioc": "198.51.100.23",
+      "type": "ipv4",
+      "original": "198.51.100[.]23",
+      "verdict": "malicious",
+      "score": 100,
+      "allowlisted": false,
+      "reasons": [
+        "abuseipdb: 100% abuse confidence, 1,284 reports (90d) · ExampleHost / NL",
+        "virustotal: 7/94 engines malicious, 2 suspicious",
+        "threatfox: 1 ThreatFox indicator · ExampleLoader · botnet C2 · confidence 85%",
+        "asn: AS64500 EXAMPLE-BULLETPROOF is on Spamhaus ASN-DROP",
+        "opencti: known observable · score 80 · labels: c2, tlp-amber",
+        "greynoise: classified malicious (mass scanning)",
+        "censys: threat label c2 · ports 22, 3389, 8443 · ssh, rdp, http · AS64500 EXAMPLE-BULLETPROOF"
+      ],
+      "sources": {
+        "virustotal": {
+          "provider": "virustotal",
+          "ok": true,
+          "found": true,
+          "score": 84,
+          "benign": false,
+          "summary": "7/94 engines malicious, 2 suspicious",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "abuseipdb": {
+          "provider": "abuseipdb",
+          "ok": true,
+          "found": true,
+          "score": 100,
+          "benign": false,
+          "summary": "100% abuse confidence, 1,284 reports (90d) · ExampleHost / NL",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlhaus": {
+          "provider": "urlhaus",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "threatfox": {
+          "provider": "threatfox",
+          "ok": true,
+          "found": true,
+          "score": 85,
+          "benign": false,
+          "summary": "1 ThreatFox indicator · ExampleLoader · botnet C2 · confidence 85%",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "greynoise": {
+          "provider": "greynoise",
+          "ok": true,
+          "found": true,
+          "score": 70,
+          "benign": false,
+          "summary": "classified malicious (mass scanning)",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "shodan": {
+          "provider": "shodan",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "ports 22, 3389 · tags: self-signed",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "censys": {
+          "provider": "censys",
+          "ok": true,
+          "found": true,
+          "score": 60,
+          "benign": false,
+          "summary": "threat label c2 · ports 22, 3389, 8443 · ssh, rdp, http · AS64500 EXAMPLE-BULLETPROOF",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlscan": {
+          "provider": "urlscan",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "opencti": {
+          "provider": "opencti",
+          "ok": true,
+          "found": true,
+          "score": 80,
+          "benign": false,
+          "summary": "known observable · score 80 · labels: c2, tlp-amber",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "pdns": {
+          "provider": "pdns",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "38 records · 3 distinct domains · 2026-09-14 to 2026-11-20 · e.g. update-check.cdn-delivery.test, secure-login-micros0ft.test",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "asn": {
+          "provider": "asn",
+          "ok": true,
+          "found": true,
+          "score": 75,
+          "benign": false,
+          "summary": "AS64500 EXAMPLE-BULLETPROOF is on Spamhaus ASN-DROP",
+          "data": {},
+          "error": null,
+          "cached": false
+        }
+      }
+    },
+    {
+      "ioc": "http://update-check.cdn-delivery.test/payload/inv_2291.exe",
+      "type": "url",
+      "original": "hxxp://update-check[.]cdn-delivery[.]test/payload/inv_2291.exe",
+      "verdict": "malicious",
+      "score": 100,
+      "allowlisted": false,
+      "reasons": [
+        "virustotal: 18/96 engines malicious · trojan.agenttesla",
+        "urlhaus: malware_download URL, online · AgentTesla, exe",
+        "threatfox: 1 ThreatFox indicator · AgentTesla · payload delivery · confidence 75%",
+        "urlscan: 4 public scans · latest 2026-11-20 · verdict: malicious"
+      ],
+      "sources": {
+        "virustotal": {
+          "provider": "virustotal",
+          "ok": true,
+          "found": true,
+          "score": 100,
+          "benign": false,
+          "summary": "18/96 engines malicious · trojan.agenttesla",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlhaus": {
+          "provider": "urlhaus",
+          "ok": true,
+          "found": true,
+          "score": 95,
+          "benign": false,
+          "summary": "malware_download URL, online · AgentTesla, exe",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "threatfox": {
+          "provider": "threatfox",
+          "ok": true,
+          "found": true,
+          "score": 75,
+          "benign": false,
+          "summary": "1 ThreatFox indicator · AgentTesla · payload delivery · confidence 75%",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlscan": {
+          "provider": "urlscan",
+          "ok": true,
+          "found": true,
+          "score": 75,
+          "benign": false,
+          "summary": "4 public scans · latest 2026-11-20 · verdict: malicious",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "opencti": {
+          "provider": "opencti",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        }
+      }
+    },
+    {
+      "ioc": "44d88612fea8a8f36de82e1278abb02f",
+      "type": "md5",
+      "original": "44d88612fea8a8f36de82e1278abb02f",
+      "verdict": "malicious",
+      "score": 100,
+      "allowlisted": false,
+      "reasons": [
+        "virustotal: 61/72 engines malicious · eicar/test-file"
+      ],
+      "sources": {
+        "virustotal": {
+          "provider": "virustotal",
+          "ok": true,
+          "found": true,
+          "score": 100,
+          "benign": false,
+          "summary": "61/72 engines malicious · eicar/test-file",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlhaus": {
+          "provider": "urlhaus",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "threatfox": {
+          "provider": "threatfox",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "opencti": {
+          "provider": "opencti",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        }
+      }
+    },
+    {
+      "ioc": "secure-login-micros0ft.test",
+      "type": "domain",
+      "original": "secure-login-micros0ft[.]test",
+      "verdict": "suspicious",
+      "score": 48,
+      "allowlisted": false,
+      "reasons": [
+        "virustotal: 4/94 engines malicious",
+        "urlscan: 9 public scans · latest 2026-11-22 · impersonates Microsoft",
+        "rdap: registered 2026-11-22 (3 days ago) · Example Registrar Inc."
+      ],
+      "sources": {
+        "virustotal": {
+          "provider": "virustotal",
+          "ok": true,
+          "found": true,
+          "score": 48,
+          "benign": false,
+          "summary": "4/94 engines malicious",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlhaus": {
+          "provider": "urlhaus",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "threatfox": {
+          "provider": "threatfox",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlscan": {
+          "provider": "urlscan",
+          "ok": true,
+          "found": true,
+          "score": 55,
+          "benign": false,
+          "summary": "9 public scans · latest 2026-11-22 · impersonates Microsoft",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "opencti": {
+          "provider": "opencti",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "known observable · labels: phishing",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "rdap": {
+          "provider": "rdap",
+          "ok": true,
+          "found": true,
+          "score": 70,
+          "benign": false,
+          "summary": "registered 2026-11-22 (3 days ago) · Example Registrar Inc.",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "pdns": {
+          "provider": "pdns",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "6 records · 1 distinct addresses · 2026-11-22 to 2026-11-24 · e.g. 198.51.100.23",
+          "data": {},
+          "error": null,
+          "cached": false
+        }
+      }
+    },
+    {
+      "ioc": "192.0.2.10",
+      "type": "ipv4",
+      "original": "192.0.2.10",
+      "verdict": "low",
+      "score": 31,
+      "allowlisted": false,
+      "reasons": [
+        "abuseipdb: 34% abuse confidence, 41 reports (90d)",
+        "greynoise: internet background noise",
+        "virustotal: 1/94 engines malicious"
+      ],
+      "sources": {
+        "virustotal": {
+          "provider": "virustotal",
+          "ok": true,
+          "found": true,
+          "score": 12,
+          "benign": false,
+          "summary": "1/94 engines malicious",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "abuseipdb": {
+          "provider": "abuseipdb",
+          "ok": true,
+          "found": true,
+          "score": 34,
+          "benign": false,
+          "summary": "34% abuse confidence, 41 reports (90d)",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlhaus": {
+          "provider": "urlhaus",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "threatfox": {
+          "provider": "threatfox",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "greynoise": {
+          "provider": "greynoise",
+          "ok": true,
+          "found": true,
+          "score": 20,
+          "benign": false,
+          "summary": "internet background noise",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "shodan": {
+          "provider": "shodan",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "ports 80, 443, 8080 · 3 CVEs",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "censys": {
+          "provider": "censys",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "ports 80, 443, 8080 · http, https · AS64502 EXAMPLE-HOSTING",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlscan": {
+          "provider": "urlscan",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "2 public scans · latest 2026-10-02",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "opencti": {
+          "provider": "opencti",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "pdns": {
+          "provider": "pdns",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "412 records · 87 distinct domains · 2024-02-01 to 2026-11-25 · e.g. shop-one.example, blog-two.example (+85)",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "asn": {
+          "provider": "asn",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "AS64502 EXAMPLE-HOSTING · 192.0.2.0/24 · not blocklisted",
+          "data": {},
+          "error": null,
+          "cached": false
+        }
+      }
+    },
+    {
+      "ioc": "intranet-portal.example",
+      "type": "domain",
+      "original": "intranet-portal.example",
+      "verdict": "unknown",
+      "score": 0,
+      "allowlisted": false,
+      "reasons": [
+        "no source has a record of this indicator"
+      ],
+      "sources": {
+        "virustotal": {
+          "provider": "virustotal",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlhaus": {
+          "provider": "urlhaus",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "threatfox": {
+          "provider": "threatfox",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlscan": {
+          "provider": "urlscan",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "opencti": {
+          "provider": "opencti",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "rdap": {
+          "provider": "rdap",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "pdns": {
+          "provider": "pdns",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        }
+      }
+    },
+    {
+      "ioc": "203.0.113.77",
+      "type": "ipv4",
+      "original": "203.0.113.77",
+      "verdict": "benign",
+      "score": 0,
+      "allowlisted": false,
+      "reasons": [
+        "greynoise: known business service (RIOT): Example Search Crawler"
+      ],
+      "sources": {
+        "virustotal": {
+          "provider": "virustotal",
+          "ok": true,
+          "found": true,
+          "score": 0,
+          "benign": false,
+          "summary": "0/94 engines malicious",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "abuseipdb": {
+          "provider": "abuseipdb",
+          "ok": true,
+          "found": true,
+          "score": 0,
+          "benign": false,
+          "summary": "0% abuse confidence, 0 reports (90d)",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlhaus": {
+          "provider": "urlhaus",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "threatfox": {
+          "provider": "threatfox",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "greynoise": {
+          "provider": "greynoise",
+          "ok": true,
+          "found": true,
+          "score": 0,
+          "benign": true,
+          "summary": "known business service (RIOT): Example Search Crawler",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "shodan": {
+          "provider": "shodan",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "censys": {
+          "provider": "censys",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "urlscan": {
+          "provider": "urlscan",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "opencti": {
+          "provider": "opencti",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "pdns": {
+          "provider": "pdns",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
+        "asn": {
+          "provider": "asn",
+          "ok": true,
+          "found": true,
+          "score": null,
+          "benign": false,
+          "summary": "AS64501 EXAMPLE-SEARCH · 203.0.113.0/24 · not blocklisted",
+          "data": {},
+          "error": null,
+          "cached": false
+        }
+      }
+    },
+    {
+      "ioc": "8.8.8.8",
+      "type": "ipv4",
+      "original": "8.8.8.8",
+      "verdict": "benign",
+      "score": 0,
+      "allowlisted": true,
+      "reasons": [
+        "allowlisted: allowlisted IP"
+      ],
+      "sources": {}
+    }
+  ]
+}
