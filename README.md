@@ -15,7 +15,7 @@ to the right lookups, and keep a case log. The triage engine checks indicators o
 (IPs, domains, URLs, file hashes) against several threat intelligence sources at once and
 turns the results into one score and a verdict with the reasons behind it.
 
-They share one flow. Paste an artifact, pivot on it, and when it is an IP-adres, domain, URL or
+They share one flow: paste an artifact, pivot on it, and, when it is an IP address, domain, URL or
 hash, send it to triage. Anything that comes back malicious or suspicious can go straight
 into the case file, or out as STIX 2.1, CSV or JSON.
 
@@ -204,7 +204,7 @@ Keys can come from three places. For each field the first one found wins:
 2. **Saved on this computer**: *Save on this computer* in the dashboard, or `intelscope keys set <source>`.
    Written to one JSON file with owner-only permissions where the OS supports them
    (`%APPDATA%\intelscope\credentials.json` on Windows, `~/.config/intelscope/` elsewhere,
-   or `$INTELSCOPE_HOME`). **It is plain text**: it is exactly as safe as your user profile.
+   or `$INTELSCOPE_HOME`). **It is stored as plain text**, so it is only as safe as your user profile.
 3. **The environment**, including a `.env` file.
 
 The dashboard never sends a saved key back to the page, only the last four characters, and the
@@ -251,7 +251,7 @@ The Markdown export is a table (`IOC | Type | TLP | Confidence | Source | Date |
 with the highest TLP of its rows stated at the top. Indicators are defanged unless you ask
 for `--raw`. Share only what the label allows: `--max-tlp` exists for that.
 
-Paste any list of indicators, separated by spaces, tabs, commas, semicolons, pipes or new lines in any mix. Defanged forms, ports, quotes, brackets and list bullets are cleaned up. In the dashboard, check them in IOC triage (with progress, since free API tiers are rate limited), then use **Add to IOC list** to save the results with a TLP, source, context and date. **Import Markdown** reads a table with an IOC column back in; rows already there are updated, not duplicated.
+Paste any list of indicators, separated by spaces, tabs, commas, semicolons, pipes or new lines, in any mix. Defanged forms, ports, quotes, brackets and list bullets are cleaned up. In the dashboard, check them in IOC triage (with progress, since free API tiers are rate limited), then use **Add to IOC list** to save the results with a TLP, source, context and date. **Import Markdown** reads a table with an IOC column back in; rows already there are updated, not duplicated.
 
 ## Usage
 
@@ -262,7 +262,7 @@ intelscope 185.220.101.47 "hxxps://login-portal[.]example/verify" 44d88612fea8a8
 # A file of IOCs -> HTML report for a stakeholder
 intelscope -f examples/iocs.txt -o report.html
 
-# STIX 2.1 for a TIP / SIEM (only malicious + suspicious become Indicators)
+# STIX 2.1 for a TIP / SIEM (only malicious and suspicious results become Indicators)
 intelscope -f iocs.txt --format stix > indicators.stix.json
 
 # Pipeline use: only VirusTotal + AbuseIPDB, fail the job if anything is malicious
@@ -326,7 +326,7 @@ in such a network deserves attention even when no other source has seen it yet. 
 IntelScope looks up the origin ASN with RIPEstat and checks it against:
 
 - **[Spamhaus ASN-DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/)**:
-  autonomous systems controlled by spammers or cyber criminals. It's downloaded at most once a
+  autonomous systems controlled by spammers or cyber criminals. It is downloaded at most once a
   day and cached. If a download fails, the cached copy is used.
 - **your own list** (`--asn-blocklist` or `INTELSCOPE_ASN_BLOCKLIST`): one ASN per line, `AS64500`
   or `64500`, with an optional `# reason` that shows up in the evidence.
