@@ -448,6 +448,7 @@ code{font-family:var(--mono);color:var(--ivory)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.rail,.artifactbar{display:none}.view{display:block!important}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -654,6 +655,7 @@ code{font-family:var(--mono);color:var(--ivory)}
         <p class="note">IPs, domains, URLs and hashes, defanged is fine. The fields below apply to every indicator you add in one go. Adding the same indicator from the same source again updates its row.</p>
         <textarea class="t" id="tk-in" style="min-height:96px" spellcheck="false" placeholder="198.51.100[.]23&#10;evil-login[.]example"></textarea>
         <div class="tkform">
+          <div><label for="tk-as">Create in OpenCTI as</label><select class="t" id="tk-as"><option value="ind">Observable and indicator</option><option value="obs">Observable only</option></select></div>
           <div><label for="tk-tlp">TLP</label><select class="t" id="tk-tlp"><option>CLEAR</option><option>GREEN</option><option>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select></div>
           <div><label for="tk-conf">Confidence</label><select class="t" id="tk-conf"><option>low</option><option selected>medium</option><option>high</option></select></div>
           <div><label for="tk-date">Date</label><input class="t" type="date" id="tk-date"></div>
@@ -688,6 +690,46 @@ code{font-family:var(--mono);color:var(--ivory)}
         <thead><tr><th>Indicator</th><th>Type</th><th>TLP</th><th>Confidence</th><th>Source</th><th>Date</th><th>Context</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
+    </div>
+    <div class="vhead" style="margin-top:26px"><span class="kicker">04b</span><h2>OpenCTI objects and relationships</h2></div>
+    <p class="vsub">Everything you would otherwise create by hand in OpenCTI: observables, malware, threat actors, campaigns, attack patterns, vulnerabilities, sectors and countries, and the relationships between them (uses, targets, related to, attributed to, and more), each with its own TLP, including TLP:AMBER+STRICT. Tracked indicators can be used on either side. The bundle is built from the tracker, these objects and these relationships: <b>Download OpenCTI bundle</b> above.</p>
+    <div class="grid g2">
+      <div class="card">
+        <h3><span class="dot"></span><span id="oc-etitle">Add an object</span></h3>
+        <p class="note">Observable or entity. Objects named in a relationship are created for you, so use this only to set their TLP and description, or to add one that has no relationship yet.</p>
+        <div class="tkform">
+          <div><label for="oc-ek">Kind</label><select class="t" id="oc-ek"></select></div>
+          <div><label for="oc-et">TLP</label><select class="t" id="oc-et"></select></div>
+          <div class="wide"><label for="oc-ev">Value or name</label><input class="t" id="oc-ev" maxlength="200" list="oc-dl-e" autocomplete="off" spellcheck="false" placeholder="198.51.100[.]23, Cobalt Strike, T1566, CVE-2024-12345, Healthcare"></div>
+          <div class="wide"><label for="oc-ed">Description</label><input class="t" id="oc-ed" maxlength="2000" autocomplete="off"></div>
+        </div>
+        <datalist id="oc-dl-e"></datalist>
+        <div class="row"><button class="btn p" id="oc-eadd">Add object</button><button class="btn" id="oc-ecancel" hidden>Cancel</button></div>
+      </div>
+      <div class="card">
+        <h3><span class="dot"></span><span id="oc-rtitle">Add a relationship</span></h3>
+        <p class="note">Pick both ends and the relationship. Only relationships OpenCTI accepts between those two kinds are offered; related to works between anything.</p>
+        <div class="tkform">
+          <div><label for="oc-sk">From</label><select class="t" id="oc-sk"></select></div>
+          <div><label for="oc-sv">&nbsp;</label><input class="t" id="oc-sv" maxlength="200" list="oc-dl-s" autocomplete="off" spellcheck="false" placeholder="value or name"></div>
+          <div class="wide"><label for="oc-rt">Relationship</label><select class="t" id="oc-rt"></select></div>
+          <div><label for="oc-tk">To</label><select class="t" id="oc-tk"></select></div>
+          <div><label for="oc-tv">&nbsp;</label><input class="t" id="oc-tv" maxlength="200" list="oc-dl-t" autocomplete="off" spellcheck="false" placeholder="value or name"></div>
+          <div><label for="oc-rtlp">TLP</label><select class="t" id="oc-rtlp"></select></div>
+          <div><label for="oc-rc">Confidence</label><select class="t" id="oc-rc"><option>low</option><option selected>medium</option><option>high</option></select></div>
+          <div><label for="oc-rdate">Start date</label><input class="t" type="date" id="oc-rdate"></div>
+          <div class="wide"><label for="oc-rd">Description</label><input class="t" id="oc-rd" maxlength="2000" autocomplete="off" placeholder="Why you believe this"></div>
+        </div>
+        <datalist id="oc-dl-s"></datalist><datalist id="oc-dl-t"></datalist>
+        <div class="row"><button class="btn p" id="oc-radd">Add relationship</button><button class="btn" id="oc-rcancel" hidden>Cancel</button></div>
+        <p class="note" id="oc-msg" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="card" style="overflow-x:auto;margin-top:12px">
+      <table class="tb" id="oc-rtable"><thead><tr><th>From</th><th>Relationship</th><th>To</th><th>TLP</th><th>Confidence</th><th>Description</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card" style="overflow-x:auto;margin-top:12px">
+      <table class="tb" id="oc-etable"><thead><tr><th>Object</th><th>Kind</th><th>TLP</th><th>Description</th><th></th></tr></thead><tbody></tbody></table>
     </div>
   </section>
 
@@ -3901,6 +3943,37 @@ const OC_MAIN={ipv4:'IPv4-Addr',ipv6:'IPv6-Addr',domain:'Domain-Name',url:'Url',
 const OC_HASH={md5:'MD5',sha1:'SHA-1',sha256:'SHA-256'};
 const OC_SCO={ipv4:'ipv4-addr',ipv6:'ipv6-addr',domain:'domain-name',url:'url'};
 const OC_CONF={low:25,medium:50,high:75};
+const OC_KIND={ipv4:'IPv4 address',ipv6:'IPv6 address',domain:'Domain',url:'URL',hash:'File hash',asn:'AS number',indicator:'Indicator (tracked)',
+  malware:'Malware','tool':'Tool','threat-actor':'Threat actor','intrusion-set':'Intrusion set',campaign:'Campaign','attack-pattern':'Attack pattern',
+  vulnerability:'Vulnerability',sector:'Sector',org:'Organization',country:'Country'};
+const OC_OBSKIND=['ipv4','ipv6','domain','url','hash','asn'];
+const OC_HEXLEN={32:'md5',40:'sha1',64:'sha256'};
+const OC_RULES=(()=>{const A=Object.keys(OC_KIND),IP=['ipv4','ipv6'],AC=['threat-actor','intrusion-set'],IDN=['sector','org'],H=['hash'],
+  SRC=['threat-actor','intrusion-set','campaign','malware','tool'];
+  return [
+   ['related-to',A,A],
+   ['based-on',['indicator'],OC_OBSKIND],
+   ['indicates',['indicator'],['malware','tool','threat-actor','intrusion-set','campaign','attack-pattern']],
+   ['uses',SRC,['malware','tool','attack-pattern']],
+   ['targets',[...SRC,'attack-pattern'],[...IDN,'country','vulnerability']],
+   ['attributed-to',['campaign','intrusion-set'],AC],
+   ['variant-of',['malware'],['malware']],
+   ['communicates-with',['malware','tool'],[...IP,'domain','url']],
+   ['resolves-to',['domain'],[...IP,'domain']],
+   ['belongs-to',IP,['asn']],
+   ['located-at',[...IP,...AC,...IDN,'malware'],['country']],
+   ['originates-from',['malware','campaign','intrusion-set'],['country']],
+   ['drops',['malware'],['malware','tool',...H]],
+   ['downloads',['malware','tool'],['malware','tool',...H]]];})();
+function ocTypes(sk,tk){return OC_RULES.filter(r=>r[1].includes(sk)&&r[2].includes(tk)).map(r=>r[0]);}
+const OC_SDO={
+  malware:n=>({type:'malware',name:n,is_family:true}),tool:n=>({type:'tool',name:n}),
+  'threat-actor':n=>({type:'threat-actor',name:n}),'intrusion-set':n=>({type:'intrusion-set',name:n}),campaign:n=>({type:'campaign',name:n}),
+  'attack-pattern':n=>{const x={type:'attack-pattern',name:n},m=/^T\d{4}(\.\d{3})?$/i.exec(n);
+    if(m){const t=n.toUpperCase();x.name=t;x.x_mitre_id=t;x.external_references=[{source_name:'mitre-attack',external_id:t,url:'https://attack.mitre.org/techniques/'+t.replace('.','/')+'/'}];}return x;},
+  vulnerability:n=>({type:'vulnerability',name:n.toUpperCase(),external_references:[{source_name:'cve',external_id:n.toUpperCase()}]}),
+  sector:n=>({type:'identity',name:n,identity_class:'class'}),org:n=>({type:'identity',name:n,identity_class:'organization'}),
+  country:n=>({type:'location',name:n,country:n,x_opencti_location_type:'Country'})};
 function ocCanon(v){
   if(Array.isArray(v))return '['+v.map(ocCanon).join(',')+']';
   if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+ocCanon(v[k])).join(',')+'}';
@@ -3919,7 +3992,7 @@ async function ocBundle(findings,o){
         :{type:'marking-definition',spec_version:'2.1',id:await id5('marking-definition',name),created:'2017-01-20T00:00:00.000Z',definition_type:'statement',name,definition:{statement:name},...x});}
     return [marks.get(lvl).id];};
   const rel=async(kind,s,t,m)=>add({type:'relationship',spec_version:'2.1',id:await id5('relationship',kind+'|'+s+'|'+t),created_by_ref:author,created:ts,modified:ts,relationship_type:kind,source_ref:s,target_ref:t,object_marking_refs:m});
-  const refs=[],meta=o.meta||{};
+  const refs=[],meta=o.meta||{},indIds=new Map();
   for(const orig of findings){
     const f={...orig};for(const k of Object.keys(meta))if(meta[k]&&!f[k])f[k]=meta[k];
     const verdict=f.verdict||'';
@@ -3934,7 +4007,7 @@ async function ocBundle(findings,o){
     Object.assign(ob,{spec_version:'2.1',object_marking_refs:m,x_opencti_created_by_ref:who,x_opencti_labels:labels});
     const sc=Number.isInteger(f.score)?f.score:null;if(sc!==null)ob.x_opencti_score=sc;
     const oid=add(ob);refs.push(oid);
-    if(verdict==='malicious'||verdict==='suspicious'||!verdict){
+    if((verdict==='malicious'||verdict==='suspicious'||!verdict)&&!f.observable_only){
       const v=f.ioc.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
       const pat=hk?`[file:hashes.${hk==='MD5'?'MD5':"'"+hk+"'"} = '${v}']`:`[${OC_SCO[f.type]}:value = '${v}']`;
       const desc=[f.context,(f.reasons||[]).join('; ')].filter(Boolean).join(' | ').slice(0,2000);
@@ -3942,8 +4015,43 @@ async function ocBundle(findings,o){
         indicator_types:[verdict==='suspicious'?'anomalous-activity':'malicious-activity'],pattern:pat,pattern_type:'stix',pattern_version:'2.1',
         valid_from:f.date?f.date+'T00:00:00.000Z':ts,confidence:OC_CONF[f.confidence]??(sc!==null?sc:50),labels,object_marking_refs:m,x_opencti_main_observable_type:OC_MAIN[f.type]};
       if(sc!==null)ind.x_opencti_score=sc;
-      const iid=add(ind);refs.push(iid);await rel('based-on',iid,oid,m);
+      const iid=add(ind);refs.push(iid);indIds.set(f.ioc,iid);await rel('based-on',iid,oid,m);
     }
+  }
+  /* objects and relationships you add yourself (kept in the browser, or passed in by a caller) */
+  const ex=o.extra||{},ents=new Map((ex.entities||[]).map(e=>[e.kind+'|'+String(e.name).trim().toLowerCase(),e]));
+  const level=v=>{const l=String(v||o.tlp||'AMBER').toUpperCase();if(!OC_ORDER.includes(l))throw new Error('unknown TLP '+l);return l;};
+  const make=async(kind,value,dflt)=>{
+    const rec=ents.get(kind+'|'+String(value).trim().toLowerCase())||{};
+    const m=await mark(level(rec.tlp||dflt));let oid;
+    if(kind==='indicator'){oid=indIds.get(value);if(!oid)throw new Error('indicator '+value+' is not in this bundle: add it to the tracker as an indicator first');return oid;}
+    if(OC_OBSKIND.includes(kind)){
+      let ob;
+      if(kind==='hash'){const t=OC_HEXLEN[String(value).length];if(!t)throw new Error('not a hash: '+value);ob={type:'file',id:await sco('file',{hashes:{[OC_HASH[t]]:value}}),hashes:{[OC_HASH[t]]:value}};}
+      else if(kind==='asn'){ob={type:'autonomous-system',id:await sco('autonomous-system',{number:+value}),number:+value};}
+      else ob={type:OC_SCO[kind],id:await sco(OC_SCO[kind],{value}),value};
+      Object.assign(ob,{spec_version:'2.1',object_marking_refs:m,x_opencti_created_by_ref:author});
+      if(rec.description)ob.x_opencti_description=String(rec.description).slice(0,2000);
+      oid=add(ob);refs.push(oid);return oid;
+    }
+    if(!OC_SDO[kind])throw new Error('unknown object kind '+kind);
+    const sdo=OC_SDO[kind](String(value).trim());
+    Object.assign(sdo,{spec_version:'2.1',id:await id5(sdo.type,kind+'|'+String(value).trim().toLowerCase()),created_by_ref:author,created:ts,modified:ts,object_marking_refs:m});
+    if(rec.description)sdo.description=String(rec.description).slice(0,2000);
+    if(rec.confidence&&OC_CONF[rec.confidence])sdo.confidence=OC_CONF[rec.confidence];
+    oid=add(sdo);refs.push(oid);return oid;
+  };
+  for(const e of ex.entities||[])await make(e.kind,e.name,e.tlp);
+  for(const r of ex.rels||[]){
+    if(!ocTypes(r.s.kind,r.t.kind).includes(r.type))throw new Error(r.type+' is not a valid relationship from '+OC_KIND[r.s.kind]+' to '+OC_KIND[r.t.kind]);
+    const lvl=level(r.tlp),m=await mark(lvl);
+    const sid=await make(r.s.kind,r.s.value,lvl),tid=await make(r.t.kind,r.t.value,lvl);
+    const x={type:'relationship',spec_version:'2.1',id:await id5('relationship',r.type+'|'+sid+'|'+tid),created_by_ref:author,created:ts,modified:ts,
+      relationship_type:r.type,source_ref:sid,target_ref:tid,object_marking_refs:m};
+    if(r.description)x.description=String(r.description).slice(0,2000);
+    if(OC_CONF[r.confidence])x.confidence=OC_CONF[r.confidence];
+    if(r.start)x.start_time=r.start+'T00:00:00.000Z';
+    add(x);
   }
   for(const mk of marks.values())add(mk);
   const stamp=ts.slice(0,10),name=o.reportName||'IntelScope triage '+stamp;
@@ -3957,7 +4065,7 @@ async function ocBundle(findings,o){
   const list=[...objs.values()].sort((a,b)=>rank(a)-rank(b)||(a.type<b.type?-1:a.type>b.type?1:0)||(a.id<b.id?-1:a.id>b.id?1:0));
   return JSON.stringify({type:'bundle',id:await id5('bundle',[...objs.keys()].sort().join('|')),objects:list},null,2)+'\n';
 }
-function ocFromEntries(rows){return rows.map(e=>({ioc:e.ioc,type:e.type,verdict:(e.verdict==='malicious'||e.verdict==='suspicious')?e.verdict:'',score:e.score,reasons:[],tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date}));}
+function ocFromEntries(rows){return rows.map(e=>({ioc:e.ioc,type:e.type,verdict:(e.verdict==='malicious'||e.verdict==='suspicious')?e.verdict:'',score:e.score,reasons:[],tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date,observable_only:!!e.obs}));}
 function csvCell(v){
   v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;
   return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
@@ -4011,12 +4119,13 @@ function tkAddOne(doc,value,o){
   const ex=doc.entries.find(e=>e.type===i.type&&e.ioc===i.value&&String(e.source||'').toLowerCase()===src.toLowerCase());
   if(ex){
     ex.tlp=tlp;if(conf)ex.confidence=conf;if(ctx)ex.context=ctx;if(o.date)ex.date=when;
+    if(o.obs!==undefined)ex.obs=!!o.obs;
     if(o.verdict){ex.verdict=o.verdict;ex.score=o.score;}if(o.evidence)ex.evidence=o.evidence;ex.updated=nowZ();return false;
   }
   if(doc.entries.length>=50000)throw new Error('the tracker is full (50000 rows)');
   const n=nowZ();
   doc.entries.push({id:doc.next_id++,ioc:i.value,type:i.type,tlp,context:ctx,source:src,date:when,added:n,updated:n,
-    verdict:o.verdict||'',score:o.score==null?null:o.score,confidence:conf||'medium'});
+    verdict:o.verdict||'',score:o.score==null?null:o.score,confidence:conf||'medium',obs:!!o.obs});
   if(o.evidence)doc.entries[doc.entries.length-1].evidence=o.evidence;
   return true;
 }
@@ -4102,7 +4211,7 @@ function tkMode(){
     :'<b>Storage blocked</b> This browser refuses local storage for this page (private mode, or a strict setting). Rows will not be kept: export before you close the tab.';
   $('#tk-path').textContent='';
 }
-function tkLoad(){tkMode();tkRender();}
+function tkLoad(){tkMode();tkRender();ocRender();}
 function tkShown(){
   const q=$('#tk-search').value.trim().toLowerCase(),f=$('#tk-filter').value;
   const evs=e=>e.evidence?(e.evidence.sources||[]).map(s=>s.summary||'').join(' '):'';
@@ -4130,11 +4239,11 @@ function tkRender(){
   const eb=$('#tk-evall');eb.disabled=!withEv.length;
   eb.textContent=withEv.length&&withEv.every(e=>TK.open.has(e.id))?'Collapse all evidence':'Expand all evidence';
   $('#tk-table').querySelector('tbody').innerHTML=rows.map(e=>{
-    if(TK.editing===e.id)return `<tr data-id="${e.id}"><td style="color:var(--paper)">${esc(e.ioc)}</td><td class="mut">${esc(e.type)}</td>
+    if(TK.editing===e.id)return `<tr data-id="${e.id}"><td style="color:var(--paper)">${esc(e.ioc)}</td><td class="mut">${esc(e.type)}<select class="t ed-as" aria-label="Create in OpenCTI as"><option value="ind"${e.obs?'':' selected'}>Indicator</option><option value="obs"${e.obs?' selected':''}>Observable only</option></select></td>
       <td>${tlpSelect('ed-tlp',e.tlp)}</td><td>${confSelect('ed-conf',e.confidence||'medium')}</td><td><input class="t ed-source" maxlength="200" value="${esc(e.source)}"></td>
       <td><input class="t ed-date" type="date" value="${esc(e.date)}"></td><td><input class="t ed-context" maxlength="2000" value="${esc(e.context)}"></td>
       <td style="white-space:nowrap"><button class="btn sm p" data-act="save">Save</button> <button class="btn sm" data-act="cancel">Cancel</button></td></tr>`;
-    const verdict=e.verdict?`<div class="mut" style="font-size:10.5px">triage: ${esc(e.verdict)}${e.score!=null?' ('+(+e.score)+')':''}</div>`:'';
+    const verdict=(e.verdict?`<div class="mut" style="font-size:10.5px">triage: ${esc(e.verdict)}${e.score!=null?' ('+(+e.score)+')':''}</div>`:'')+(e.obs?'<div class="mut" style="font-size:10.5px">OpenCTI: observable only</div>':'');
     const open=!!e.evidence&&TK.open.has(e.id);
     const tg=e.evidence?`<button class="evtg" data-act="ev" aria-expanded="${open}">${open?'&#9662;':'&#9656;'} Evidence: ${esc(tkEvSummary(e.evidence))}</button>`:'';
     return `<tr data-id="${e.id}"${open?' class="evopen"':''}><td style="color:var(--paper)">${esc(e.ioc)}${verdict}${tg}</td>
@@ -4164,7 +4273,7 @@ function tkAdd(){
   const {iocs,rejected}=tiParse(text);
   try{
     const j=tkAddMany(iocs.map(i=>Object.assign({ioc:i.value},known[i.value]||{})),
-      {tlp:$('#tk-tlp').value,confidence:$('#tk-conf').value,context:$('#tk-context').value,source:$('#tk-source').value,date:$('#tk-date').value});
+      {tlp:$('#tk-tlp').value,confidence:$('#tk-conf').value,context:$('#tk-context').value,source:$('#tk-source').value,date:$('#tk-date').value,obs:$('#tk-as').value==='obs'});
     const sk=rejected.length+j.rejected.length;
     toast(j.added+' added, '+j.updated+' updated'+(sk?', '+sk+' skipped':''));
     $('#tk-msg').textContent=j.rejected.length?j.rejected.slice(0,4).join('; '):'';
@@ -4184,17 +4293,14 @@ function trackSend(values){
   toast(values.length+' ready: set TLP, source and context, then Add to tracker (the evidence comes along)');
 }
 function tkWire(){
+  ocWire();
   document.addEventListener('click',ev=>{const a=ev.target.closest('[data-jump]');if(a){ev.preventDefault();go(a.dataset.jump);}});
-  $('#tk-date').value=today();
+  $('#tk-date').value=today();$('#oc-rdate').value='';
   $('#tk-add').addEventListener('click',tkAdd);
   $('#tk-clearin').addEventListener('click',()=>{$('#tk-in').value='';});
   $('#tk-export').addEventListener('click',()=>tkExport(false));
   $('#tk-copy').addEventListener('click',()=>tkExport(true));
-  $('#tk-oc').addEventListener('click',async()=>{
-    const max=$('#tk-max').value;let rows=TK.entries;if(max)rows=rows.filter(e=>TLP_RANK[e.tlp]<=TLP_RANK[max]);
-    if(!rows.length)return toast('No rows to export');
-    dl('iocs-'+today()+'.opencti.json',await ocBundle(ocFromEntries(rows)),'application/json');toast(rows.length+' rows exported for OpenCTI');
-  });
+  $('#tk-oc').addEventListener('click',()=>ocExport());
   $('#tk-search').addEventListener('input',tkRender);
   evWireToggle($('#tk-table'),TK.evOpen);
   $('#tk-evall').addEventListener('click',()=>{const ids=tkShown().filter(e=>e.evidence).map(e=>e.id);const all=ids.every(i=>TK.open.has(i));ids.forEach(i=>all?TK.open.delete(i):TK.open.add(i));tkRender();});
@@ -4232,7 +4338,7 @@ function tkWire(){
         const src=cleanText($('.ed-source',tr).value,200,'source');
         if(doc.entries.some(o=>o!==e&&o.type===e.type&&o.ioc===e.ioc&&String(o.source||'').toLowerCase()===src.toLowerCase()))throw new Error('that indicator already has a row for that source');
         e.tlp=normTlp($('.ed-tlp',tr).value);e.confidence=normConf($('.ed-conf',tr).value)||'medium';e.source=src;
-        e.date=normDate($('.ed-date',tr).value);e.context=cleanText($('.ed-context',tr).value,2000,'context');e.updated=nowZ();
+        e.obs=$('.ed-as',tr).value==='obs';e.date=normDate($('.ed-date',tr).value);e.context=cleanText($('.ed-context',tr).value,2000,'context');e.updated=nowZ();
         tkSave(doc);TK.editing=null;tkRender();toast('Saved');
       }catch(err){toast(err.message);}
     }else if(b.dataset.act==='del'){
@@ -4240,6 +4346,118 @@ function tkWire(){
       const doc=tkDoc();doc.entries=doc.entries.filter(x=>x.id!==id);tkSave(doc);TK.armed=null;tkRender();toast('Deleted');
     }
   });
+}
+
+/* ==================== OpenCTI objects and relationships (editor) ==================== */
+const OCS={editRel:null,editEnt:null,armed:null};
+function ocDoc(){const d=stGet('oc',null);return d&&Array.isArray(d.rels)&&Array.isArray(d.entities)?d:{next:1,entities:[],rels:[]};}
+function ocStore(d){if(!stSet('oc',d))throw new Error('browser storage is full or blocked: export, then remove old objects');}
+function ocValue(kind,value){
+  const v=cleanText(value,200,'value');if(!v)throw new Error('enter a value or a name');
+  if(['ipv4','ipv6','domain','url','hash'].includes(kind)){
+    const c=tiClassify(v);const ok=c&&(kind==='hash'?['md5','sha1','sha256'].includes(c.type):c.type===kind);
+    if(!ok)throw new Error("'"+v.slice(0,60)+"' is not a valid "+OC_KIND[kind].toLowerCase());return c.value;}
+  if(kind==='asn'){const m=/^(?:AS)?(\d{1,10})$/i.exec(v);if(!m)throw new Error('an AS number looks like AS64496');return m[1];}
+  if(kind==='vulnerability'){if(!/^CVE-\d{4}-\d{4,}$/i.test(v))throw new Error('a vulnerability looks like CVE-2024-12345');return v.toUpperCase();}
+  if(kind==='attack-pattern'&&/^T\d{4}(\.\d{3})?$/i.test(v))return v.toUpperCase();
+  if(kind==='indicator'){const c=tiClassify(v);const row=c&&TK.entries.find(e=>e.type===c.type&&e.ioc===c.value&&!e.obs);
+    if(!row)throw new Error('that indicator is not in the tracker, or the row is set to observable only');return c.value;}
+  return v;
+}
+function ocKindOptions(sel,val){sel.innerHTML=Object.entries(OC_KIND).map(([k,l])=>`<option value="${k}"${k===val?' selected':''}>${esc(l)}</option>`).join('');}
+function ocSuggest(kind){
+  const d=ocDoc(),out=new Set();
+  TK.entries.forEach(e=>{if(kind==='indicator'?!e.obs:(kind==='hash'?['md5','sha1','sha256'].includes(e.type):e.type===kind))out.add(e.ioc);});
+  d.entities.filter(e=>e.kind===kind).forEach(e=>out.add(e.name));
+  d.rels.forEach(r=>[r.s,r.t].forEach(x=>{if(x.kind===kind)out.add(x.value);}));
+  return [...out].sort().map(v=>`<option value="${esc(v)}">`).join('');
+}
+function ocTypeOptions(keep,reset){
+  const ok=ocTypes($('#oc-sk').value,$('#oc-tk').value).sort((x,y)=>(x==='related-to')-(y==='related-to')),sel=$('#oc-rt');const cur=keep||(reset?'':sel.value),want=ok.includes(cur)?cur:ok[0];
+  sel.innerHTML=ok.map(t=>`<option value="${t}"${t===want?' selected':''}>${esc(t.replace(/-/g,' '))}</option>`).join('')||'<option value="">no relationship between these kinds</option>';
+}
+function ocFormSync(reset){
+  $('#oc-dl-e').innerHTML=ocSuggest($('#oc-ek').value);$('#oc-dl-s').innerHTML=ocSuggest($('#oc-sk').value);$('#oc-dl-t').innerHTML=ocSuggest($('#oc-tk').value);ocTypeOptions(null,reset);
+}
+function ocEnd(x){return `<span class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.08em">${esc(OC_KIND[x.kind]||x.kind)}</span><br>${esc(x.value)}`;}
+function ocRender(){
+  if(!$('#oc-rtable'))return;
+  const d=ocDoc();
+  $('#oc-rtable').querySelector('tbody').innerHTML=d.rels.map(r=>`<tr data-id="${r.id}"><td>${ocEnd(r.s)}</td><td style="white-space:nowrap">${esc(r.type.replace(/-/g,' '))}</td><td>${ocEnd(r.t)}</td>
+    <td>${tlpBadge(r.tlp)}</td><td>${confBadge(r.confidence)}</td><td class="ctx">${esc(r.description)||'<span class="mut">-</span>'}</td>
+    <td style="white-space:nowrap"><button class="btn sm" data-act="redit">Edit</button> <button class="btn sm" data-act="rdel">${OCS.armed==='r'+r.id?'Sure?':'Delete'}</button></td></tr>`).join('')
+    ||'<tr><td colspan="7" class="mut">No relationships yet.</td></tr>';
+  $('#oc-etable').querySelector('tbody').innerHTML=d.entities.map(e=>`<tr data-id="${e.id}"><td style="color:var(--paper)">${esc(e.name)}</td><td class="mut">${esc(OC_KIND[e.kind]||e.kind)}</td>
+    <td>${tlpBadge(e.tlp)}</td><td class="ctx">${esc(e.description)||'<span class="mut">-</span>'}</td>
+    <td style="white-space:nowrap"><button class="btn sm" data-act="eedit">Edit</button> <button class="btn sm" data-act="edel">${OCS.armed==='e'+e.id?'Sure?':'Delete'}</button></td></tr>`).join('')
+    ||'<tr><td colspan="5" class="mut">No objects added by hand. Objects named in a relationship are created in the bundle without a row here.</td></tr>';
+  ocFormSync();
+}
+function ocResetForms(){
+  OCS.editRel=OCS.editEnt=null;
+  ['#oc-ev','#oc-ed','#oc-sv','#oc-tv','#oc-rd'].forEach(i=>{$(i).value='';});
+  $('#oc-etitle').textContent='Add an object';$('#oc-rtitle').textContent='Add a relationship';
+  $('#oc-eadd').textContent='Add object';$('#oc-radd').textContent='Add relationship';
+  $('#oc-ecancel').hidden=$('#oc-rcancel').hidden=true;$('#oc-msg').textContent='';
+}
+function ocWire(){
+  ['#oc-ek','#oc-sk','#oc-tk'].forEach(i=>ocKindOptions($(i),i==='#oc-ek'?'malware':i==='#oc-sk'?'threat-actor':'malware'));
+  $('#oc-sk').value='threat-actor';$('#oc-tk').value='malware';
+  ['#oc-et','#oc-rtlp'].forEach(i=>{$(i).innerHTML=TK.tlp.map(x=>`<option${x==='AMBER'?' selected':''}>${esc(x)}</option>`).join('');});
+  ['#oc-ek','#oc-sk','#oc-tk'].forEach(i=>$(i).addEventListener('change',()=>ocFormSync(true)));
+  $('#oc-eadd').addEventListener('click',()=>{
+    try{
+      const d=ocDoc(),kind=$('#oc-ek').value,name=ocValue(kind,$('#oc-ev').value),tlp=normTlp($('#oc-et').value),desc=cleanText($('#oc-ed').value,2000,'description');
+      const dup=d.entities.find(e=>e.kind===kind&&e.name.toLowerCase()===name.toLowerCase()&&e.id!==OCS.editEnt);
+      if(dup)throw new Error('that object is already in the list: edit it instead');
+      if(OCS.editEnt){const e=d.entities.find(x=>x.id===OCS.editEnt);if(!e)throw new Error('object is gone');Object.assign(e,{kind,name,tlp,description:desc});}
+      else d.entities.push({id:d.next++,kind,name,tlp,description:desc});
+      ocStore(d);const was=OCS.editEnt;ocResetForms();ocRender();toast(was?'Saved':'Object added');
+    }catch(e){toast(e.message);}
+  });
+  $('#oc-radd').addEventListener('click',()=>{
+    try{
+      const d=ocDoc(),s={kind:$('#oc-sk').value},t={kind:$('#oc-tk').value},type=$('#oc-rt').value;
+      if(!type)throw new Error('there is no relationship between those two kinds');
+      s.value=ocValue(s.kind,$('#oc-sv').value);t.value=ocValue(t.kind,$('#oc-tv').value);
+      if(s.kind===t.kind&&s.value===t.value)throw new Error('both ends are the same object');
+      const r={type,s,t,tlp:normTlp($('#oc-rtlp').value),confidence:$('#oc-rc').value,start:$('#oc-rdate').value?normDate($('#oc-rdate').value):'',description:cleanText($('#oc-rd').value,2000,'description')};
+      const dup=d.rels.find(x=>x.id!==OCS.editRel&&x.type===type&&x.s.kind===s.kind&&x.s.value===s.value&&x.t.kind===t.kind&&x.t.value===t.value);
+      if(dup)throw new Error('that relationship already exists: edit it instead');
+      if(OCS.editRel){const x=d.rels.find(y=>y.id===OCS.editRel);if(!x)throw new Error('relationship is gone');Object.assign(x,r);}
+      else d.rels.push(Object.assign({id:d.next++},r));
+      ocStore(d);const was=OCS.editRel;ocResetForms();ocRender();toast(was?'Saved':'Relationship added');
+    }catch(e){toast(e.message);}
+  });
+  $('#oc-ecancel').addEventListener('click',()=>{ocResetForms();ocRender();});
+  $('#oc-rcancel').addEventListener('click',()=>{ocResetForms();ocRender();});
+  const arm=(key,fn)=>{if(OCS.armed!==key){OCS.armed=key;ocRender();setTimeout(()=>{if(OCS.armed===key){OCS.armed=null;ocRender();}},3000);return;}OCS.armed=null;fn();};
+  document.addEventListener('click',ev=>{
+    const b=ev.target.closest('#oc-rtable [data-act],#oc-etable [data-act]');if(!b)return;
+    const id=+b.closest('tr').dataset.id,d=ocDoc(),act=b.dataset.act;
+    if(act==='redit'){
+      const r=d.rels.find(x=>x.id===id);if(!r)return;ocResetForms();OCS.editRel=id;
+      $('#oc-sk').value=r.s.kind;$('#oc-tk').value=r.t.kind;ocFormSync();ocTypeOptions(r.type);
+      $('#oc-sv').value=r.s.value;$('#oc-tv').value=r.t.value;$('#oc-rtlp').value=r.tlp;$('#oc-rc').value=r.confidence||'medium';$('#oc-rdate').value=r.start||'';$('#oc-rd').value=r.description||'';
+      $('#oc-rtitle').textContent='Edit relationship';$('#oc-radd').textContent='Save relationship';$('#oc-rcancel').hidden=false;$('#oc-sv').scrollIntoView({block:'center'});
+    }else if(act==='eedit'){
+      const e=d.entities.find(x=>x.id===id);if(!e)return;ocResetForms();OCS.editEnt=id;
+      $('#oc-ek').value=e.kind;ocFormSync();$('#oc-ev').value=e.name;$('#oc-et').value=e.tlp;$('#oc-ed').value=e.description||'';
+      $('#oc-etitle').textContent='Edit object';$('#oc-eadd').textContent='Save object';$('#oc-ecancel').hidden=false;$('#oc-ev').scrollIntoView({block:'center'});
+    }else if(act==='rdel')arm('r'+id,()=>{d.rels=d.rels.filter(x=>x.id!==id);ocStore(d);ocRender();toast('Relationship deleted');});
+    else if(act==='edel')arm('e'+id,()=>{d.entities=d.entities.filter(x=>x.id!==id);ocStore(d);ocRender();toast('Object deleted');});
+  });
+}
+async function ocExport(){
+  const max=$('#tk-max').value,ok=l=>!max||TLP_RANK[l]<=TLP_RANK[max];
+  const rows=TK.entries.filter(e=>ok(e.tlp)),d=ocDoc(),have=new Set(rows.filter(e=>!e.obs).map(e=>e.ioc));
+  const entities=d.entities.filter(e=>ok(e.tlp));let skipped=0;
+  const rels=d.rels.filter(r=>{const keep=ok(r.tlp)&&[r.s,r.t].every(x=>x.kind!=='indicator'||have.has(x.value));if(!keep)skipped++;return keep;});
+  if(!rows.length&&!entities.length&&!rels.length)return toast('Nothing to export');
+  try{
+    dl('iocs-'+today()+'.opencti.json',await ocBundle(ocFromEntries(rows),{extra:{entities,rels}}),'application/json');
+    toast(rows.length+' rows, '+entities.length+' objects, '+rels.length+' relationships exported'+(skipped?' ('+skipped+' relationships left out: TLP filter or a missing indicator)':''));
+  }catch(e){toast(e.message);}
 }
 
 /* ==================== 19 API KEYS & SETTINGS ==================== */

@@ -305,7 +305,7 @@ def to_opencti(
         obs_id = b.add(obs)
         refs = [obs_id]
 
-        if verdict in ACTIONABLE or not verdict:
+        if (verdict in ACTIONABLE or not verdict) and not f.get("observable_only"):
             reasons = "; ".join(f.get("reasons") or [])
             description = " | ".join(x for x in (f.get("context"), reasons) if x)
             ind: dict[str, Any] = {

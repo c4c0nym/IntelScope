@@ -369,6 +369,28 @@ triage run and **Download OpenCTI bundle** in the IOC tracker.
 | Labels, external references (ThreatFox, URLhaus, VirusTotal) | source tags and threat types |
 | **TLP marking**, **author**, **Report** that holds everything | `--tlp` (default AMBER); `--source` becomes the author organisation; `--context` and `--date` go on the indicator. Tracker rows keep their own TLP, confidence, context, source and date |
 
+### Objects and relationships in the dashboard
+
+The IOC tracker view has a second part, **OpenCTI objects and relationships**, so none of this needs a script.
+
+- **Tracker rows** choose how they are created: *Observable and indicator* (default) or *Observable only*.
+- **Objects:** IPv4, IPv6, domain, URL, file hash and AS number observables, and malware, tool, threat actor,
+  intrusion set, campaign, attack pattern (a technique id such as `T1566.001` links to ATT&CK), vulnerability
+  (CVE), sector, organization and country, each with its own TLP and description.
+- **Relationships:** pick both ends (tracked indicators can be either end) and the relationship. Only the types
+  OpenCTI accepts between those two kinds are offered, such as `uses`, `targets`, `attributed to`, `indicates`,
+  `communicates with`, `resolves to`, `belongs to`, `located at`, plus `related to` between anything. Each
+  relationship has its own TLP (including TLP:AMBER+STRICT), confidence, start date and description.
+- **Editing:** Edit loads an object or relationship back into the form, both ends included; Delete asks twice.
+  Objects named in a relationship are created for you with that relationship's TLP.
+- **Export:** *Download OpenCTI bundle* writes the tracker rows, objects and relationships together. The
+  *Rows to include* TLP filter applies to all three, and relationships that point at a left-out row are
+  skipped and counted in the message. Everything is stored in this browser with the tracker and is part of its
+  backup.
+
+The command line has no editor for hand-made objects; it exports the tracker rows and the relationships taken
+from enrichment.
+
 Ids are deterministic, so importing the same bundle again updates instead of duplicating. A relationship is
 only created from a value a source actually returned; `--no-related` leaves out everything but observables and
 indicators. The dashboard bundle has the observables, indicators, TLP, authors and Report; the AS, country,
