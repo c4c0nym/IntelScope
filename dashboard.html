@@ -637,9 +637,10 @@ code{font-family:var(--mono);color:var(--ivory)}
       <button class="btn" id="tr-json">Export JSON</button>
       <button class="btn" id="tr-csv">Export CSV</button>
       <button class="btn" id="tr-stix">Export STIX 2.1</button>
+      <button class="btn" id="tr-oc" title="Observables, indicators and based-on links, with the TLP, source, context and date from the form above">Export for OpenCTI</button>
       <button class="btn" id="tr-defang">Copy malicious, defanged</button>
     </div>
-    <p class="mut" style="font-size:11px;margin-top:10px">Verdicts are decision support, not ground truth. Verify before blocking. STIX export contains malicious and suspicious indicators only.</p>
+    <p class="mut" style="font-size:11px;margin-top:10px">Verdicts are decision support, not ground truth. Verify before blocking. STIX export contains malicious and suspicious indicators only. The OpenCTI bundle also adds the observables (not for benign results); the command line adds AS, country, DNS and malware links.</p>
   </section>
 
   <!-- 04 TRACKER -->
@@ -669,7 +670,7 @@ code{font-family:var(--mono);color:var(--ivory)}
           <div><label for="tk-defang">Indicators</label><select class="t" id="tk-defang"><option value="1">Defanged (safe to paste)</option><option value="0">Live (do not click)</option></select></div>
           <div><label for="tk-ev">Evidence</label><select class="t" id="tk-ev"><option value="1">Include (listed under the table)</option><option value="0">Leave out</option></select></div>
         </div>
-        <div class="row"><button class="btn p" id="tk-export">Download Markdown</button><button class="btn" id="tk-copy">Copy Markdown</button><button class="btn" id="tk-import">Import Markdown...</button></div>
+        <div class="row"><button class="btn p" id="tk-export">Download Markdown</button><button class="btn" id="tk-copy">Copy Markdown</button><button class="btn" id="tk-oc">Download OpenCTI bundle</button><button class="btn" id="tk-import">Import Markdown...</button></div>
         <input type="file" id="tk-file" accept=".md,.markdown,.txt,text/markdown,text/plain" style="display:none">
         <p class="note" style="margin-top:10px">Import reads a table with an <b>IOC</b> column (and any of TLP, Source, Date, Context), such as an earlier export. You can also paste the table into the box on the left. Rows already there are updated, not duplicated. An <b>Evidence</b> section under the table, as this tool exports it, is read back into the rows too.</p>
         <p class="note" id="tk-msg" aria-live="polite"></p>
@@ -3891,6 +3892,72 @@ async function trStix(){
   }
   return JSON.stringify({type:'bundle',id:'bundle--'+uuid4(),objects:objs},null,2)+'\n';
 }
+/* ---- OpenCTI bundle: observables, indicators, TLP, authors and a Report (the CLI adds AS, country, DNS and malware links) ---- */
+const SCO_NS='00abedb4-aa42-466c-9c01-fed23315a9b7';
+const OC_TLP={CLEAR:['613f2e26-407d-48c7-9eca-b8e91df99dc9','white'],GREEN:['34098fce-860f-48ae-8e50-ebd3cc5e41da','green'],
+  AMBER:['f88d31f6-486f-44da-b317-01333bde0b82','amber'],RED:['5e57c739-391a-4eb3-b6be-7d15ca92d5ed','red']};
+const OC_ORDER=['CLEAR','GREEN','AMBER','AMBER+STRICT','RED'];
+const OC_MAIN={ipv4:'IPv4-Addr',ipv6:'IPv6-Addr',domain:'Domain-Name',url:'Url',md5:'StixFile',sha1:'StixFile',sha256:'StixFile'};
+const OC_HASH={md5:'MD5',sha1:'SHA-1',sha256:'SHA-256'};
+const OC_SCO={ipv4:'ipv4-addr',ipv6:'ipv6-addr',domain:'domain-name',url:'url'};
+const OC_CONF={low:25,medium:50,high:75};
+function ocCanon(v){
+  if(Array.isArray(v))return '['+v.map(ocCanon).join(',')+']';
+  if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+ocCanon(v[k])).join(',')+'}';
+  return JSON.stringify(v);
+}
+async function ocBundle(findings,o){
+  o=o||{};const now=o.now||new Date();
+  const ts=now.toISOString().replace(/(\.\d{3})\d*Z$/,'$1Z');
+  const id5=(k,key)=>uuid5(STIX_NS,k+'|'+key).then(u=>k+'--'+u);
+  const sco=async(k,c)=>k+'--'+await uuid5(SCO_NS,ocCanon(c));
+  const objs=new Map(),add=ob=>{if(!objs.has(ob.id))objs.set(ob.id,ob);return ob.id;};
+  const author=add({type:'identity',spec_version:'2.1',id:await id5('identity','intelscope'),created:ts,modified:ts,name:'IntelScope',identity_class:'system',description:'IntelScope '+APP_VERSION});
+  const marks=new Map(),mark=async lvl=>{
+    if(!marks.has(lvl)){const name='TLP:'+lvl,x={x_opencti_definition_type:'TLP',x_opencti_definition:name};
+      marks.set(lvl,OC_TLP[lvl]?{type:'marking-definition',spec_version:'2.1',id:'marking-definition--'+OC_TLP[lvl][0],created:'2017-01-20T00:00:00.000Z',definition_type:'tlp',name,definition:{tlp:OC_TLP[lvl][1]},...x}
+        :{type:'marking-definition',spec_version:'2.1',id:await id5('marking-definition',name),created:'2017-01-20T00:00:00.000Z',definition_type:'statement',name,definition:{statement:name},...x});}
+    return [marks.get(lvl).id];};
+  const rel=async(kind,s,t,m)=>add({type:'relationship',spec_version:'2.1',id:await id5('relationship',kind+'|'+s+'|'+t),created_by_ref:author,created:ts,modified:ts,relationship_type:kind,source_ref:s,target_ref:t,object_marking_refs:m});
+  const refs=[],meta=o.meta||{};
+  for(const orig of findings){
+    const f={...orig};for(const k of Object.keys(meta))if(meta[k]&&!f[k])f[k]=meta[k];
+    const verdict=f.verdict||'';
+    if(verdict==='benign'||f.allowlisted||!OC_MAIN[f.type])continue;
+    const lvl=f.tlp?String(f.tlp).toUpperCase():(o.tlp||'AMBER');
+    if(!OC_ORDER.includes(lvl))throw new Error('unknown TLP '+lvl);
+    const m=await mark(lvl);let who=author;
+    if(f.source)who=add({type:'identity',spec_version:'2.1',id:await id5('identity','source|'+f.source),created:ts,modified:ts,name:String(f.source).slice(0,200),identity_class:'organization'});
+    const labels=[verdict?'intelscope:'+verdict:'intelscope:tracked'];
+    const hk=OC_HASH[f.type];
+    const ob=hk?{type:'file',id:await sco('file',{hashes:{[hk]:f.ioc}}),hashes:{[hk]:f.ioc}}:{type:OC_SCO[f.type],id:await sco(OC_SCO[f.type],{value:f.ioc}),value:f.ioc};
+    Object.assign(ob,{spec_version:'2.1',object_marking_refs:m,x_opencti_created_by_ref:who,x_opencti_labels:labels});
+    const sc=Number.isInteger(f.score)?f.score:null;if(sc!==null)ob.x_opencti_score=sc;
+    const oid=add(ob);refs.push(oid);
+    if(verdict==='malicious'||verdict==='suspicious'||!verdict){
+      const v=f.ioc.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+      const pat=hk?`[file:hashes.${hk==='MD5'?'MD5':"'"+hk+"'"} = '${v}']`:`[${OC_SCO[f.type]}:value = '${v}']`;
+      const desc=[f.context,(f.reasons||[]).join('; ')].filter(Boolean).join(' | ').slice(0,2000);
+      const ind={type:'indicator',spec_version:'2.1',id:await id5('indicator',f.type+':'+f.ioc),created_by_ref:who,created:ts,modified:ts,name:f.ioc,description:desc,
+        indicator_types:[verdict==='suspicious'?'anomalous-activity':'malicious-activity'],pattern:pat,pattern_type:'stix',pattern_version:'2.1',
+        valid_from:f.date?f.date+'T00:00:00.000Z':ts,confidence:OC_CONF[f.confidence]??(sc!==null?sc:50),labels,object_marking_refs:m,x_opencti_main_observable_type:OC_MAIN[f.type]};
+      if(sc!==null)ind.x_opencti_score=sc;
+      const iid=add(ind);refs.push(iid);await rel('based-on',iid,oid,m);
+    }
+  }
+  for(const mk of marks.values())add(mk);
+  const stamp=ts.slice(0,10),name=o.reportName||'IntelScope triage '+stamp;
+  if(refs.length){
+    const all=[...objs.values()].filter(x=>x.type==='relationship').map(x=>x.id);
+    const top=[...marks.keys()].sort((a,b)=>OC_ORDER.indexOf(b)-OC_ORDER.indexOf(a))[0];
+    add({type:'report',spec_version:'2.1',id:await id5('report',name+stamp),created_by_ref:author,created:ts,modified:ts,name,published:ts,report_types:['internal-report'],
+      object_refs:[...new Set([...refs,...all])].sort(),object_marking_refs:[marks.get(top).id]});
+  }
+  const rank=x=>(x.type==='marking-definition'||x.type==='identity')?0:1;
+  const list=[...objs.values()].sort((a,b)=>rank(a)-rank(b)||(a.type<b.type?-1:a.type>b.type?1:0)||(a.id<b.id?-1:a.id>b.id?1:0));
+  return JSON.stringify({type:'bundle',id:await id5('bundle',[...objs.keys()].sort().join('|')),objects:list},null,2)+'\n';
+}
+function ocFromEntries(rows){return rows.map(e=>({ioc:e.ioc,type:e.type,verdict:(e.verdict==='malicious'||e.verdict==='suspicious')?e.verdict:'',score:e.score,reasons:[],tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date}));}
 function csvCell(v){
   v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;
   return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
@@ -4123,6 +4190,11 @@ function tkWire(){
   $('#tk-clearin').addEventListener('click',()=>{$('#tk-in').value='';});
   $('#tk-export').addEventListener('click',()=>tkExport(false));
   $('#tk-copy').addEventListener('click',()=>tkExport(true));
+  $('#tk-oc').addEventListener('click',async()=>{
+    const max=$('#tk-max').value;let rows=TK.entries;if(max)rows=rows.filter(e=>TLP_RANK[e.tlp]<=TLP_RANK[max]);
+    if(!rows.length)return toast('No rows to export');
+    dl('iocs-'+today()+'.opencti.json',await ocBundle(ocFromEntries(rows)),'application/json');toast(rows.length+' rows exported for OpenCTI');
+  });
   $('#tk-search').addEventListener('input',tkRender);
   evWireToggle($('#tk-table'),TK.evOpen);
   $('#tk-evall').addEventListener('click',()=>{const ids=tkShown().filter(e=>e.evidence).map(e=>e.id);const all=ids.every(i=>TK.open.has(i));ids.forEach(i=>all?TK.open.delete(i):TK.open.add(i));tkRender();});
@@ -4406,6 +4478,11 @@ function trWire(){
   $('#tr-stix').addEventListener('click',async()=>{
     if(!TR.results.length)return toast('Nothing to export');
     dl('intelscope-'+Date.now()+'.stix.json',await trStix(),'application/json');
+  });
+  $('#tr-oc').addEventListener('click',async()=>{
+    if(!TR.results.length)return toast('Nothing to export');
+    try{dl('intelscope-'+Date.now()+'.opencti.json',await ocBundle(TR.results,{tlp:$('#ts-tlp').value,meta:{source:$('#ts-source').value,context:$('#ts-context').value,date:$('#ts-date').value,confidence:$('#ts-conf').value}}),'application/json');}
+    catch(e){toast(e.message);}
   });
   $('#tr-defang').addEventListener('click',()=>{
     const bad=TR.results.filter(r=>r.verdict==='malicious').map(r=>defang(r.ioc));

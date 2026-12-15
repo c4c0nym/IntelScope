@@ -31,6 +31,7 @@ examples:
   intelscope 8.8.8.8 "hxxps://evil[.]example/login" 44d88612fea8a8f36de82e1278abb02f
   intelscope -f iocs.txt -o report.html
   cat iocs.txt | intelscope - --format stix > indicators.stix.json
+  intelscope -f iocs.txt -o case.opencti.json --tlp AMBER   # OpenCTI: observables, indicators, relationships
   intelscope -f iocs.txt --providers vt,abuseipdb --fail-on malicious
   intelscope --demo                      # offline sample run, no API keys needed
   intelscope serve --open                # the dashboard, with live enrichment
@@ -54,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="file with indicators, one or more per line (repeatable)")
     p.add_argument("-o", "--output", metavar="PATH",
                    help="write results to a file; format inferred from extension "
-                   "(.json, .csv, .html, .md, .stix.json)")
+                   "(.json, .csv, .html, .md, .stix.json, .opencti.json)")
     p.add_argument("--format", choices=FORMATS, help="output format (default: table)")
     p.add_argument("-p", "--providers", metavar="LIST",
                    help=f"comma-separated providers (default: all configured): {', '.join(REGISTRY)}")
@@ -66,6 +67,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-cache", action="store_true", help="ignore and don't update the result cache")
     p.add_argument("--cache-ttl", type=float, default=24.0, metavar="HOURS",
                    help="reuse cached lookups younger than this (default: 24)")
+    p.add_argument("--report-name", metavar="TEXT",
+                   help="name of the Report that holds everything in the opencti bundle")
+    p.add_argument("--no-related", action="store_true",
+                   help="opencti bundle: no AS, country, DNS or malware links")
     p.add_argument("--min-verdict", choices=[v.value for v in Verdict],
                    help="only output results at or above this verdict")
     p.add_argument("--fail-on", choices=["malicious", "suspicious"],
@@ -177,7 +182,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     fmt = args.format or infer_format(args.output) or "table"
     if args.output and fmt == "table":
-        err.print("[error]error:[/] choose --format json, csv, stix, html or md when using --output")
+        err.print("[error]error:[/] choose --format json, csv, stix, opencti, html or md when using --output")
         return 2
 
     try:
@@ -270,16 +275,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         floor = Verdict(args.min_verdict).rank
         shown = [r for r in results if r.verdict.rank >= floor]
 
+    options = ({"tlp": args.tlp, "report_name": args.report_name, "related": not args.no_related,
+                "meta": {"source": args.source, "context": args.context, "date": args.date}}
+               if fmt == "opencti" else {})
     if args.output:
         newline = "" if fmt == "csv" else None
-        Path(args.output).write_text(render(fmt, shown), encoding="utf-8", newline=newline)
+        Path(args.output).write_text(render(fmt, shown, **options), encoding="utf-8", newline=newline)
         if not args.quiet:
             render_table(out, shown)
             err.print(f"[accent]wrote[/] {args.output} [muted]({fmt})[/]")
     elif fmt == "table":
         render_table(out, shown)
     else:
-        sys.stdout.write(render(fmt, shown))
+        sys.stdout.write(render(fmt, shown, **options))
 
     if args.fail_on:
         threshold = Verdict(args.fail_on).rank

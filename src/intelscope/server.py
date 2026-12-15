@@ -271,6 +271,11 @@ class _State:
         if isinstance(ids, list):
             wanted = {i for i in ids if isinstance(i, int)}
             rows = [r for r in rows if r.id in wanted]
+        if doc.get("format") == "opencti":
+            from intelscope.opencti_export import findings_from_tracker, to_opencti
+
+            return {"json": to_opencti(findings_from_tracker(rows)), "rows": len(rows),
+                    "filename": f"ioc-tracker-{date.today().isoformat()}.opencti.json"}
         text = to_markdown(rows, defanged=doc.get("defang", True) is not False, max_tlp=max_tlp or None)
         return {"markdown": text, "rows": len(rows), "filename": f"ioc-tracker-{date.today().isoformat()}.md"}
 

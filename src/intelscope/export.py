@@ -27,7 +27,7 @@ from intelscope.palette import (
 )
 from intelscope.providers import LABELS
 
-FORMATS = ("table", "json", "csv", "stix", "html", "md")
+FORMATS = ("table", "json", "csv", "stix", "opencti", "html", "md")
 
 # Malicious is shown as a triforce in HTML: one fixed-size icon, so it cannot overflow the pill.
 TRIFORCE_SVG = (
@@ -57,6 +57,8 @@ def infer_format(path: str | None) -> str | None:
     if not path:
         return None
     lower = path.lower()
+    if lower.endswith(".opencti.json"):
+        return "opencti"
     if lower.endswith((".stix.json", ".stix")):
         return "stix"
     for ext, fmt in ((".json", "json"), (".csv", "csv"), (".html", "html"), (".htm", "html"),
@@ -367,7 +369,8 @@ def to_markdown(items: Sequence[EnrichedIOC]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render(fmt: str, items: Sequence[EnrichedIOC]) -> str:
+def render(fmt: str, items: Sequence[EnrichedIOC], **options: object) -> str:
+    """Text for one format. ``options`` (tlp, report_name, related) are only used by ``opencti``."""
     if fmt == "md":
         return to_markdown(items)
     if fmt == "json":
@@ -376,6 +379,10 @@ def render(fmt: str, items: Sequence[EnrichedIOC]) -> str:
         return to_csv(items)
     if fmt == "stix":
         return to_stix(items)
+    if fmt == "opencti":
+        from intelscope.opencti_export import findings_from_items, to_opencti
+
+        return to_opencti(findings_from_items(items), **options)  # type: ignore[arg-type]
     if fmt == "html":
         return to_html(items)
     raise ValueError(f"cannot render format '{fmt}' to text")

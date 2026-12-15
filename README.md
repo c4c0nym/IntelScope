@@ -130,8 +130,8 @@ go next: a SIEM, a TIP, a ticket or a stakeholder.
   (24 h TTL by default) so re-running a list costs nothing. Failed lookups are never cached.
 - **Fault-tolerant.** Auth errors, rate limits, timeouts and malformed responses are
   reported per source and never crash the run.
-- **Exports:** a rich terminal table, JSON, CSV, a **STIX 2.1** bundle, a self-contained
-  **HTML report** and **Markdown**.
+- **Exports:** a rich terminal table, JSON, CSV, a **STIX 2.1** bundle, an **OpenCTI bundle**
+  (observables, indicators and relationships), a self-contained **HTML report** and **Markdown**.
 - **A dashboard on top.** `intelscope serve` opens the OSINT desk with the engine behind it.
 - **Automation-ready.** It reads from stdin and writes to stdout, and `--fail-on malicious`
   sets a non-zero exit code for pipelines and SOAR playbooks.
@@ -265,6 +265,10 @@ intelscope -f examples/iocs.txt -o report.html
 # STIX 2.1 for a TIP / SIEM (only malicious and suspicious results become Indicators)
 intelscope -f iocs.txt --format stix > indicators.stix.json
 
+# OpenCTI: observables, indicators, relationships, TLP and a Report in one bundle (Data > Import)
+intelscope -f iocs.txt -o case.opencti.json --tlp AMBER --source "CERT report 12" --context "phishing wave"
+intelscope track export --format opencti -o tracker.opencti.json   # your IOC tracker, with each row's TLP and source
+
 # Pipeline use: only VirusTotal + AbuseIPDB, fail the job if anything is malicious
 cat alert_iocs.txt | intelscope - -p vt,abuseipdb --format json --fail-on malicious
 
@@ -283,7 +287,8 @@ intelscope serve --open
 <summary>All options</summary>
 
 ```
-intelscope [IOC ...] [-f PATH] [-o PATH] [--format {table,json,csv,stix,html}]
+intelscope [IOC ...] [-f PATH] [-o PATH] [--format {table,json,csv,stix,opencti,html,md}]
+         [--report-name TEXT] [--no-related]
          [-p LIST] [--list-providers] [--allowlist PATH] [--no-allowlist] [--asn-blocklist PATH]
          [--no-cache] [--cache-ttl HOURS] [--min-verdict VERDICT]
          [--fail-on {malicious,suspicious}] [-w WORKERS] [--demo] [-q]
@@ -344,7 +349,31 @@ only, so the verdict doesn't change.
 | `json` | Full raw evidence per source, for scripting and archiving |
 | `csv` | Spreadsheets and tickets. Cells are protected against formula injection, since IOCs are attacker-controlled. |
 | `stix` | STIX 2.1 bundle of `indicator` objects with deterministic IDs, so re-imports update rather than duplicate |
+| `opencti` | STIX 2.1 bundle for OpenCTI: observables, indicators and relationships, see below |
 | `html` | Self-contained report to hand to a stakeholder. No external assets, all values HTML-escaped. |
+
+## OpenCTI bundle
+
+`--format opencti` (or an output file ending `.opencti.json`) writes what you would otherwise create by
+hand in OpenCTI. Import it under **Data > Import**, or in the dashboard use **Export for OpenCTI** after a
+triage run and **Download OpenCTI bundle** in the IOC tracker.
+
+| Created | From |
+|---|---|
+| **Observable** (IPv4-Addr, IPv6-Addr, Domain-Name, Url, StixFile) | every indicator that is not benign or allowlisted, with the standard STIX id so it merges with existing observables |
+| **Indicator** with STIX pattern, score and main observable type, `based-on` the observable | malicious and suspicious results (every row, when exporting the tracker) |
+| IP `belongs-to` **AS** | the ASN lookup, VirusTotal |
+| IP `located-at` **Country** | AbuseIPDB, VirusTotal, ASN-DROP |
+| Domain `resolves-to` IP | passive DNS (up to 10, malicious and suspicious only) |
+| Indicator `indicates` **Malware** (family) | ThreatFox families, URLhaus payload signature |
+| Labels, external references (ThreatFox, URLhaus, VirusTotal) | source tags and threat types |
+| **TLP marking**, **author**, **Report** that holds everything | `--tlp` (default AMBER); `--source` becomes the author organisation; `--context` and `--date` go on the indicator. Tracker rows keep their own TLP, confidence, context, source and date |
+
+Ids are deterministic, so importing the same bundle again updates instead of duplicating. A relationship is
+only created from a value a source actually returned; `--no-related` leaves out everything but observables and
+indicators. The dashboard bundle has the observables, indicators, TLP, authors and Report; the AS, country,
+DNS and malware links need the command line. Written against the public STIX 2.1 and OpenCTI import format,
+**not yet run against a live platform**: import a small bundle first and check the TLP and author mapping.
 
 ## How it works
 

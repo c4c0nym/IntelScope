@@ -1,0 +1,10 @@
+import fs from 'node:fs'; import vm from 'node:vm';
+const html=fs.readFileSync(process.argv[2],'utf8');
+const grab=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);return html.slice(i,j);};
+const code=[grab("const STIX_NS=","function stixPattern"),"function hex2bytes(h){const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a;}function bytes2hex(b){return [...b].map(x=>x.toString(16).padStart(2,'0')).join('');}const APP_VERSION='web 2.0';",grab("/* ---- OpenCTI bundle","function csvCell(v){")].join("\n");
+const ctx={crypto:globalThis.crypto,TextEncoder,Uint8Array,JSON,Date,Map,Set,Object,Number,String,Error,Array};vm.createContext(ctx);vm.runInContext(code,ctx);
+const findings=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+const opts=JSON.parse(process.argv[4]||'{}'); if(opts.now)opts.now=new Date(opts.now);
+ctx.f=findings;ctx.o=opts;
+const out=await vm.runInContext("ocBundle(f,o)",ctx);
+process.stdout.write(out);
