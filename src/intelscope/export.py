@@ -27,7 +27,12 @@ from intelscope.palette import (
 )
 from intelscope.providers import LABELS
 
-FORMATS = ("table", "json", "csv", "stix", "html", "md")
+FORMATS = ("table", "json", "csv", "stix", "opencti", "html", "md")
+OPENCTI_EXTENSION = "extension-definition--ea279b3e-5c71-4632-ac08-831c66a786ba"
+OPENCTI_TYPES = {
+    IOCType.IPV4: "IPv4-Addr", IOCType.IPV6: "IPv6-Addr", IOCType.DOMAIN: "Domain-Name",
+    IOCType.URL: "Url", IOCType.MD5: "StixFile", IOCType.SHA1: "StixFile", IOCType.SHA256: "StixFile",
+}
 
 # Malicious is shown as a triforce in HTML: one fixed-size icon, so it cannot overflow the pill.
 TRIFORCE_SVG = (
@@ -57,6 +62,8 @@ def infer_format(path: str | None) -> str | None:
     if not path:
         return None
     lower = path.lower()
+    if lower.endswith(".opencti.json"):
+        return "opencti"
     if lower.endswith((".stix.json", ".stix")):
         return "stix"
     for ext, fmt in ((".json", "json"), (".csv", "csv"), (".html", "html"), (".htm", "html"),
@@ -140,6 +147,8 @@ def stix_pattern(item: EnrichedIOC) -> str:
 def to_stix(
     items: Sequence[EnrichedIOC],
     include: tuple[Verdict, ...] = (Verdict.MALICIOUS, Verdict.SUSPICIOUS),
+    *,
+    opencti: bool = False,
 ) -> str:
     """STIX 2.1 bundle of Indicator objects for actionable verdicts only."""
     ts = _stix_time(_now())
@@ -159,6 +168,15 @@ def to_stix(
         if item.verdict not in include:
             continue
         key = f"{item.ioc.type.value}:{item.ioc.value}"
+        profile: dict[str, object] = {"confidence": item.score}
+        if opencti:
+            # pycti reads the threat score independently of source confidence.
+            profile = {"extensions": {OPENCTI_EXTENSION: {
+                "extension_type": "property-extension",
+                "main_observable_type": OPENCTI_TYPES[item.ioc.type],
+                "create_observables": True,
+                "score": item.score,
+            }}}
         objects.append(
             {
                 "type": "indicator",
@@ -178,7 +196,7 @@ def to_stix(
                 "pattern_type": "stix",
                 "pattern_version": "2.1",
                 "valid_from": ts,
-                "confidence": item.score,
+                **profile,
                 "labels": [item.verdict.value],
             }
         )
@@ -374,8 +392,8 @@ def render(fmt: str, items: Sequence[EnrichedIOC]) -> str:
         return to_json(items)
     if fmt == "csv":
         return to_csv(items)
-    if fmt == "stix":
-        return to_stix(items)
+    if fmt in ("stix", "opencti"):
+        return to_stix(items, opencti=fmt == "opencti")
     if fmt == "html":
         return to_html(items)
     raise ValueError(f"cannot render format '{fmt}' to text")

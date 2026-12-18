@@ -118,6 +118,14 @@ button.btn.p,a.btn.p{background:var(--royal);border-color:var(--royal-lift);colo
 button.btn.p:hover{background:var(--royal-lift)}
 button.btn.sm,a.btn.sm{padding:5px 9px;font-size:10px}
 button.btn:disabled{opacity:.4;cursor:not-allowed}
+#oc-dialog{width:min(820px,95vw);max-height:90vh;color:var(--text);padding:20px}
+#oc-dialog::backdrop{background:#071112bf}
+#oc-dialog .row{align-items:center}
+#oc-dialog .oc-list{max-height:35vh;overflow:auto;margin:12px 0}
+#oc-dialog .oc-list code{white-space:normal;overflow-wrap:anywhere;color:var(--paper)}
+#oc-dialog input{accent-color:var(--mint)}
+#oc-dialog select{width:auto;max-width:100%;flex:1;min-width:12em}
+#oc-dialog #oc-status{margin:10px 0 0;color:var(--iris);overflow-wrap:anywhere}
 
 /* ---------- panels ---------- */
 .view{padding:18px 18px 64px;display:none}
@@ -595,6 +603,7 @@ code{font-family:var(--mono);color:var(--ivory)}
         <textarea class="t" id="tr-in" style="min-height:150px" spellcheck="false" placeholder="198.51.100[.]23&#10;hxxp://update-check[.]cdn-delivery[.]test/payload/inv_2291.exe&#10;44d88612fea8a8f36de82e1278abb02f"></textarea>
         <div class="row">
           <button class="btn p" id="tr-go">Run triage</button>
+          <button class="btn" id="oc-manual" title="Prepare the pasted values as malicious indicators without running lookups">OpenCTI from paste</button>
           <button class="btn" id="tr-demo">Load demo</button>
           <button class="btn" id="tr-import">Import JSON</button>
           <button class="btn" id="tr-clear">Clear</button>
@@ -637,10 +646,42 @@ code{font-family:var(--mono);color:var(--ivory)}
       <button class="btn" id="tr-json">Export JSON</button>
       <button class="btn" id="tr-csv">Export CSV</button>
       <button class="btn" id="tr-stix">Export STIX 2.1</button>
+      <button class="btn" id="oc-triage">OpenCTI investigation</button>
       <button class="btn" id="tr-defang">Copy malicious, defanged</button>
     </div>
     <p class="mut" style="font-size:11px;margin-top:10px">Verdicts are decision support, not ground truth. Verify before blocking. STIX export contains malicious and suspicious indicators only.</p>
   </section>
+
+  <dialog class="card" id="oc-dialog" aria-labelledby="oc-heading">
+    <div class="row" style="justify-content:space-between;margin:0">
+      <h3 id="oc-heading"><span class="dot"></span>OpenCTI indicators</h3>
+      <button class="btn sm" id="oc-close">Close</button>
+    </div>
+    <p id="oc-source" class="note"></p>
+    <div class="oc-list">
+      <table class="tb">
+        <thead><tr><th><input type="checkbox" id="oc-all" aria-label="Select all indicators"></th>
+          <th>STIX pattern</th><th>Main observable</th><th>Indicator type</th><th>Score</th></tr></thead>
+        <tbody id="oc-rows"></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button class="btn" id="oc-file">Download OpenCTI STIX</button>
+      <span class="mut" id="oc-count"></span>
+    </div>
+    <p class="note" style="margin-top:8px">The file includes any triage evidence and requests linked observables. Downloading it makes no connection.</p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <h3>Existing investigation</h3>
+    <p class="note" id="oc-target"></p>
+    <button class="btn" id="oc-setup">Set up OpenCTI</button>
+    <div class="row">
+      <button class="btn" id="oc-load">Load investigations</button>
+      <select class="t" id="oc-workspace" aria-label="Investigation" disabled></select>
+      <button class="btn p" id="oc-add" disabled>Add to investigation</button>
+    </div>
+    <p class="note" style="margin-top:8px">Direct add creates or updates the selected indicators and requests linked observables. Only the indicators go on the graph. Evidence stays local.</p>
+    <p id="oc-status" role="status"></p>
+  </dialog>
 
   <!-- 04 TRACKER -->
   <section class="view" id="v-tracker">
@@ -3436,7 +3477,7 @@ const SOURCES=[
 {name:'opencti',label:'OpenCTI',types:['ipv4','ipv6','domain','url','md5','sha1','sha256'],weight:0.7,rate:[60,60],
  fields:[{name:'url',label:'Platform URL',secret:false,required:true,hint:'For example https://opencti.example.org'},
    {name:'api_key',label:'API token',secret:true,required:true,hint:'Your profile page in OpenCTI'}],
- note:'Your own platform. It must allow this page in its CORS settings (or use the relay). Not tested against a live platform.',browser:'own',
+ note:'Investigation writes require direct browser access (CORS) and a token with knowledge and investigation edit permissions. The relay is for lookups only.',browser:'own',
  web:()=>'',
  async lookup(i,k){
    const F=['id entity_type observable_value x_opencti_score',' objectLabel { value }',' x_opencti_description created_at updated_at createdBy { name } objectMarking { definition }'];
@@ -3878,16 +3919,26 @@ function uuid4(){
   const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;const x=bytes2hex(b);
   return `${x.slice(0,8)}-${x.slice(8,12)}-${x.slice(12,16)}-${x.slice(16,20)}-${x.slice(20)}`;
 }
-async function trStix(){
+const OC_TYPES={ipv4:'IPv4-Addr',ipv6:'IPv6-Addr',domain:'Domain-Name',url:'Url',md5:'StixFile',sha1:'StixFile',sha256:'StixFile'};
+const OC_EXTENSION='extension-definition--ea279b3e-5c71-4632-ac08-831c66a786ba';
+function indicatorFields(r){
+  return {
+    name:r.verdict[0].toUpperCase()+r.verdict.slice(1)+' '+r.type+': '+r.ioc,
+    indicator_types:[r.verdict==='malicious'?'malicious-activity':'anomalous-activity'],
+    pattern:stixPattern(r),pattern_type:'stix',pattern_version:'2.1'
+  };
+}
+async function trStix(rows=TR.results,opencti=false){
   const now=new Date().toISOString().replace(/(\.\d{3})\d*Z$/,'$1Z');
   const idn='identity--'+await uuid5(STIX_NS,'intelscope');
   const objs=[{type:'identity',spec_version:'2.1',id:idn,created:now,modified:now,name:'IntelScope',identity_class:'system'}];
-  for(const r of TR.results){
+  for(const r of rows){
     if(r.verdict!=='malicious'&&r.verdict!=='suspicious')continue;
     objs.push({type:'indicator',spec_version:'2.1',id:'indicator--'+await uuid5(STIX_NS,r.type+':'+r.ioc),created_by_ref:idn,
-      created:now,modified:now,name:r.verdict[0].toUpperCase()+r.verdict.slice(1)+' '+r.type+': '+r.ioc,description:(r.reasons||[]).join('; '),
-      indicator_types:[r.verdict==='malicious'?'malicious-activity':'anomalous-activity'],pattern:stixPattern(r),pattern_type:'stix',
-      pattern_version:'2.1',valid_from:now,confidence:r.score,labels:[r.verdict]});
+      created:now,modified:now,...indicatorFields(r),description:(r.reasons||[]).join('; '),
+      ...(opencti?{extensions:{[OC_EXTENSION]:{extension_type:'property-extension',
+        main_observable_type:OC_TYPES[r.type],create_observables:true,score:r.score}}}:{confidence:r.score}),
+      valid_from:now,labels:[r.verdict]});
   }
   return JSON.stringify({type:'bundle',id:'bundle--'+uuid4(),objects:objs},null,2)+'\n';
 }
@@ -4376,7 +4427,158 @@ async function cfgAction(act,card){
   }
 }
 
+/* OpenCTI review and investigation graph. Never replay mutations via a relay. */
+function ocConnection(){
+  const {url,api_key}=keysFor('opencti');
+  if(!url||!api_key)return null;
+  try{
+    const u=new URL(url);
+    if(u.username||u.password||u.search||u.hash)return null;
+    if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))return null;
+    return {base:u.href.replace(/\/+$/,''),token:api_key};
+  }catch(e){return null;}
+}
+async function ocQuery(conn,query,variables){
+  let response;
+  try{
+    response=await fetch(conn.base+'/graphql',{method:'POST',credentials:'omit',redirect:'error',
+      referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(30000),
+      headers:{Authorization:'Bearer '+conn.token,'Content-Type':'application/json'},
+      body:JSON.stringify({query,variables})});
+  }catch(e){throw Error('No response from OpenCTI. Check connectivity and browser CORS permissions.');}
+  const doc=await okJson(response);
+  if(doc.errors?.length||!doc.data)throw Error(String(doc.errors?.[0]?.message||'OpenCTI rejected the request').slice(0,200));
+  return doc.data;
+}
+function ocEditable(w){
+  return w?.type==='investigation'&&['admin','edit'].includes(w.currentUserAccessRight);
+}
+async function ocInvestigations(conn){
+  const found=[];
+  let after=null;
+  do{
+    const {workspaces}=await ocQuery(conn,
+      'query Investigations($after: ID) { workspaces(first: 100, after: $after) { edges { node { id name type currentUserAccessRight } } pageInfo { hasNextPage endCursor } } }',{after});
+    for(const {node} of workspaces.edges)if(ocEditable(node))found.push(node);
+    const next=workspaces.pageInfo.hasNextPage?workspaces.pageInfo.endCursor:null;
+    if(next&&next===after)throw Error('Could not load the next investigation page.');
+    after=next;
+  }while(after);
+  return found.sort((a,b)=>a.name.localeCompare(b.name));
+}
+async function ocAttach(conn,id,rows,status){
+  const {workspace}=await ocQuery(conn,
+    'query Investigation($id: String!) { workspace(id: $id) { id name type currentUserAccessRight investigated_entities_ids } }',{id});
+  if(!ocEditable(workspace)||workspace.id!==id)throw Error('The investigation is unavailable or read-only.');
+  if(!confirm('Create or update '+rows.length+' indicator(s) and linked observables on '+conn.base+
+    ' and add the indicators to “'+workspace.name+'”?'))return;
+  const existing=new Set(workspace.investigated_entities_ids||[]),ids=new Set();
+  let processed=0;
+  try{
+    for(const r of rows){
+      status('Saving indicator '+(processed+1)+' of '+rows.length+'…');
+      const input={...indicatorFields(r),createObservables:true,
+        x_opencti_main_observable_type:OC_TYPES[r.type],x_opencti_score:r.score};
+      const {indicatorAdd}=await ocQuery(conn,
+        'mutation SaveIndicator($input: IndicatorAddInput!) { indicatorAdd(input: $input) { id } }',{input});
+      if(!indicatorAdd?.id)throw Error('Missing indicator ID.');
+      processed++;
+      ids.add(indicatorAdd.id);
+      stDel(CACHE_PFX+'opencti|'+r.type+'|'+r.ioc);
+    }
+    const value=[...ids].filter(key=>!existing.has(key));
+    if(value.length){
+      status('Adding indicators to the investigation…');
+      const {workspaceFieldPatch}=await ocQuery(conn,
+        'mutation AddToInvestigation($id: ID!, $input: [EditInput!]!) { workspaceFieldPatch(id: $id, input: $input) { id investigated_entities_ids } }',
+        {id,input:[{key:'investigated_entities_ids',operation:'add',value}]});
+      const saved=new Set(workspaceFieldPatch?.investigated_entities_ids||[]);
+      if(workspaceFieldPatch?.id!==id||value.some(key=>!saved.has(key)))throw Error('Could not verify graph membership.');
+    }
+    status(workspace.name+' · '+value.length+' added, '+(ids.size-value.length)+' already on the graph.');
+  }catch(e){
+    throw Error(processed+' of '+rows.length+' indicator saves confirmed. Check OpenCTI before retrying. '+e.message);
+  }
+}
+function wireOpenCTI(){
+  const dialog=$('#oc-dialog'),body=$('#oc-rows'),all=$('#oc-all'),select=$('#oc-workspace');
+  const status=msg=>{$('#oc-status').textContent=msg;};
+  let rows=[],conn=null,busy=false;
+  const selected=()=>$$('input:checked',body).map(box=>rows[+box.value]);
+  function refresh(){
+    const n=selected().length;
+    all.checked=n===rows.length;
+    all.indeterminate=n>0&&n<rows.length;
+    $('#oc-count').textContent=n+' of '+rows.length+' selected';
+    $('#oc-file').disabled=busy||!n;
+    $('#oc-add').disabled=busy||!n||!select.value;
+    $('#oc-load').disabled=busy||!conn;
+    select.disabled=busy||select.options.length<2;
+    $('#oc-close').disabled=busy;
+    all.disabled=busy;
+    $$('input',body).forEach(b=>b.disabled=busy);
+  }
+  async function run(task){
+    if(busy)return;
+    busy=true;status('');refresh();
+    try{await task();}catch(e){status(e.message);}
+    finally{busy=false;refresh();}
+  }
+  function review(manual){
+    const parsed=manual?tiParse($('#tr-in').value):null;
+    const source=manual?parsed.iocs.map(i=>({type:i.type,ioc:i.value,verdict:'malicious'})):
+      trShown().filter(r=>['malicious','suspicious'].includes(r.verdict)&&!r.allowlisted);
+    const unique=new Map();
+    for(const r of source){
+      const i=tiClassify(r.ioc);
+      if(!i||i.type!==r.type||i.value!==r.ioc||/[\x00-\x1f]/.test(r.ioc)||
+        (!manual&&(!Number.isInteger(r.score)||r.score<0||r.score>100||!Array.isArray(r.reasons))))
+        return toast('Check the indicator values, types and scores before exporting.');
+      unique.set(r.type+'|'+r.ioc,r);
+    }
+    rows=[...unique.values()];
+    if(!rows.length)return toast(manual?'Paste valid indicators first':'No malicious or suspicious indicators shown');
+    $('#oc-source').textContent=manual?'Pasted values will be marked malicious without lookups or allowlist checks. Review every selection. '+
+      (parsed.rejected.length?parsed.rejected.length+' unrecognised values skipped.':''):
+      'Showing malicious and suspicious results from the current filter. Suspicious indicators keep their anomalous-activity type.';
+    body.innerHTML=rows.map((r,i)=>'<tr><td><input type="checkbox" checked value="'+i+'" aria-label="Select '+esc(r.ioc)+'"></td>'+
+      '<td><code>'+esc(stixPattern(r))+'</code></td><td>'+OC_TYPES[r.type]+'</td><td>'+
+      indicatorFields(r).indicator_types[0]+'</td><td>'+(r.score??'—')+'</td></tr>').join('');
+    conn=ocConnection();
+    $('#oc-setup').style.display=conn?'none':'inline-block';
+    $('#oc-target').textContent=conn?'Connect directly to '+conn.base+' with the configured OpenCTI API token.':
+      'For direct add, set the OpenCTI HTTPS URL and token under API keys. Localhost also supports HTTP.';
+    select.replaceChildren(new Option('Choose an investigation',''));
+    status('');refresh();dialog.showModal();
+  }
+  $('#oc-manual').onclick=()=>review(true);
+  $('#oc-triage').onclick=()=>review(false);
+  $('#oc-close').onclick=()=>dialog.close();
+  $('#oc-setup').onclick=()=>{
+    dialog.close();go('keys');
+    $('#ks-opencti-url').focus();
+    $('#ks-opencti-url').scrollIntoView({block:'center'});
+  };
+  dialog.oncancel=e=>{if(busy)e.preventDefault();};
+  dialog.onclose=()=>{conn=null;rows=[];body.replaceChildren();select.replaceChildren();};
+  all.onchange=()=>{$$('input',body).forEach(b=>b.checked=all.checked);status('');refresh();};
+  body.onchange=select.onchange=()=>{status('');refresh();};
+  $('#oc-file').onclick=()=>run(async()=>{
+    dl('intelscope-'+Date.now()+'.opencti.json',await trStix(selected(),true),'application/json');
+  });
+  $('#oc-load').onclick=()=>run(async()=>{
+    select.length=1;
+    status('Loading investigations…');
+    const list=await ocInvestigations(conn);
+    for(const w of list)select.add(new Option(w.name+' · '+w.id.slice(0,8),w.id));
+    if(list.length===1)select.selectedIndex=1;
+    status(list.length?'':'No editable investigations found.');
+  });
+  $('#oc-add').onclick=()=>run(()=>ocAttach(conn,select.value,selected(),status));
+}
+
 function trWire(){
+  wireOpenCTI();
   $('#tr-go').addEventListener('click',trRun);
   evWireToggle($('#tr-table'),TR.open);
   $('#tr-evall').addEventListener('click',()=>{const k=trEvKeys(trShown());const all=k.every(x=>TR.open.has(x));k.forEach(x=>all?TR.open.delete(x):TR.open.add(x));trRender();});

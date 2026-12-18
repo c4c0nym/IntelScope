@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="file with indicators, one or more per line (repeatable)")
     p.add_argument("-o", "--output", metavar="PATH",
                    help="write results to a file; format inferred from extension "
-                   "(.json, .csv, .html, .md, .stix.json)")
+                   "(.json, .csv, .html, .md, .stix.json, .opencti.json)")
     p.add_argument("--format", choices=FORMATS, help="output format (default: table)")
     p.add_argument("-p", "--providers", metavar="LIST",
                    help=f"comma-separated providers (default: all configured): {', '.join(REGISTRY)}")
@@ -177,7 +177,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     fmt = args.format or infer_format(args.output) or "table"
     if args.output and fmt == "table":
-        err.print("[error]error:[/] choose --format json, csv, stix, html or md when using --output")
+        err.print("[error]error:[/] choose --format json, csv, stix, opencti, html or md when using --output")
         return 2
 
     try:
