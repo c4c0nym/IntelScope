@@ -280,6 +280,14 @@ def test_render_and_cli(tmp_path, capsys):
     assert {o["relationship_type"] for o in doc["objects"] if o["type"] == "relationship"} == {"based-on"}
 
 
+def test_indicator_only_format_overrides_inferred_full_bundle(tmp_path):
+    out = tmp_path / "indicators.opencti.json"
+    assert main(["--demo", "-q", "--format", "opencti-indicators", "-o", str(out)]) == 0
+    objects = json.loads(out.read_text(encoding="utf-8"))["objects"]
+    assert {o["type"] for o in objects} == {"identity", "indicator"}
+    assert sum(o["type"] == "indicator" for o in objects) == 4
+
+
 def test_tracker_export_cli(tmp_path, capsys):
     db = tmp_path / "t.json"
     Tracker(db).add("198.51.100.23", tlp="AMBER", context="c", source="s", when="2026-12-01")

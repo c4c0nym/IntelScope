@@ -182,7 +182,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     fmt = args.format or infer_format(args.output) or "table"
     if args.output and fmt == "table":
-        err.print("[error]error:[/] choose --format json, csv, stix, opencti, html or md when using --output")
+        err.print("[error]error:[/] choose a non-table --format when using --output")
         return 2
 
     try:

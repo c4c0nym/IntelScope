@@ -93,10 +93,32 @@ dashed link (for example an email and the domain it is on, or a URL and its host
   <img src="docs/screenshots/map.png" alt="Domain map" width="49%">
 </p>
 
-Pivots, validators and parsers run in your browser and make no network calls. Only IOC
-triage talks to a server, and only your own `intelscope serve`, which then queries the
-sources. Run sends the indicators to every ready source, so keep victim-specific artifacts
-out of it (see the OPSEC view).
+Pivots, validators and parsers run locally. **Run triage** sends indicators from the browser
+to enabled, configured sources, directly or through your configured relay. Keep victim-specific
+artifacts out of those lookups. For known indicators you can skip lookups altogether.
+
+### Add indicators to an OpenCTI investigation
+
+1. In **IOC triage**, paste known malicious indicators and choose **OpenCTI from paste**.
+   For example, `192.0.2[.]10` becomes a `malicious-activity` Indicator with main observable
+   `IPv4-Addr` and STIX pattern `[ipv4-addr:value = '192.0.2.10']`. This path bypasses
+   lookups and allowlisting. Check the selection before continuing.
+2. Alternatively, after triage choose **OpenCTI investigation** below the results.
+   It respects the verdict filter, includes malicious and suspicious results only,
+   and keeps suspicious indicators as `anomalous-activity`.
+3. Review the patterns and deselect unwanted rows. **Download OpenCTI STIX** saves
+   a local file with any triage evidence. Importing the file requests linked observables.
+   The file alone does not attach indicators to an investigation.
+4. To add them directly, first set the platform URL and token under **API keys → OpenCTI**.
+   Choose **Load investigations**, select an editable graph, then **Add to investigation**
+   and confirm the destination. This creates or updates indicators, requests linked
+   observables and appends missing indicator IDs to the graph. Evidence stays local.
+   If a batch fails, some indicators may already be saved. Check the platform before retrying.
+
+Direct add needs knowledge write and investigation edit permissions, HTTPS (HTTP is
+allowed on localhost) and an OpenCTI CORS policy permitting the dashboard origin.
+It bypasses the relay. The workflow has been tested with simulated GraphQL responses
+against the OpenCTI 7.261215.0 schema, without a live deployment.
 
 ## The triage engine
 
@@ -197,19 +219,14 @@ indicator to a third party (rdap.org and the registry, and mnemonic), like every
   <img src="docs/screenshots/keys.png" alt="API keys view with one card per source" width="100%">
 </p>
 
-Keys can come from three places. For each field the first one found wins:
+In the dashboard, **This tab only** uses session storage. **Save in this browser**
+keeps keys in plain text in the browser profile. **Test** makes a sample lookup.
+The dashboard uses its own credentials, including for OpenCTI investigations.
 
-1. **This session**: typed into the dashboard with *Use this session*. Held in the server's
-   memory and forgotten when it stops. Never written to disk.
-2. **Saved on this computer**: *Save on this computer* in the dashboard, or `intelscope keys set <source>`.
-   Written to one JSON file with owner-only permissions where the OS supports them
-   (`%APPDATA%\intelscope\credentials.json` on Windows, `~/.config/intelscope/` elsewhere,
-   or `$INTELSCOPE_HOME`). **It is stored as plain text**, so it is only as safe as your user profile.
-3. **The environment**, including a `.env` file.
-
-The dashboard never sends a saved key back to the page, only the last four characters, and the
-**Test** button checks a key with one lookup of `8.8.8.8`. `intelscope keys list` shows where
-each key comes from, and `intelscope keys remove <source>` deletes the saved copy.
+The CLI uses `intelscope keys set <source>` or environment variables, including a `.env` file.
+Saved keys are plain text in `%APPDATA%\intelscope\credentials.json` on Windows,
+`~/.config/intelscope/` elsewhere, or under `$INTELSCOPE_HOME`. Run `intelscope keys list`
+to check their source or `intelscope keys remove <source>` to delete a saved copy.
 
 ## IOC tracker
 
@@ -265,9 +282,12 @@ intelscope -f examples/iocs.txt -o report.html
 # STIX 2.1 for a TIP / SIEM (only malicious and suspicious results become Indicators)
 intelscope -f iocs.txt --format stix > indicators.stix.json
 
-# OpenCTI: observables, indicators, relationships, TLP and a Report in one bundle (Data > Import)
+# Full OpenCTI bundle with observables, indicators, relationships, TLP and a Report
 intelscope -f iocs.txt -o case.opencti.json --tlp AMBER --source "CERT report 12" --context "phishing wave"
 intelscope track export --format opencti -o tracker.opencti.json   # your IOC tracker, with each row's TLP and source
+
+# Indicators only, with score and main observable type for OpenCTI
+intelscope -f iocs.txt --format opencti-indicators -o indicators.opencti.json
 
 # Pipeline use: only VirusTotal + AbuseIPDB, fail the job if anything is malicious
 cat alert_iocs.txt | intelscope - -p vt,abuseipdb --format json --fail-on malicious
@@ -287,7 +307,7 @@ intelscope serve --open
 <summary>All options</summary>
 
 ```
-intelscope [IOC ...] [-f PATH] [-o PATH] [--format {table,json,csv,stix,opencti,html,md}]
+intelscope [IOC ...] [-f PATH] [-o PATH] [--format {table,json,csv,stix,opencti,opencti-indicators,html,md}]
          [--report-name TEXT] [--no-related]
          [-p LIST] [--list-providers] [--allowlist PATH] [--no-allowlist] [--asn-blocklist PATH]
          [--no-cache] [--cache-ttl HOURS] [--min-verdict VERDICT]
@@ -348,8 +368,9 @@ only, so the verdict doesn't change.
 | `table` | Interactive triage in the terminal (default) |
 | `json` | Full raw evidence per source, for scripting and archiving |
 | `csv` | Spreadsheets and tickets. Cells are protected against formula injection, since IOCs are attacker-controlled. |
-| `stix` | STIX 2.1 bundle of `indicator` objects with deterministic IDs, so re-imports update rather than duplicate |
-| `opencti` | STIX 2.1 bundle for OpenCTI: observables, indicators and relationships, see below |
+| `stix` | STIX 2.1 bundle of `indicator` objects with deterministic IDs |
+| `opencti` | Full STIX 2.1 bundle with linked observables, indicators, relationships, TLP and a Report. Inferred from `.opencti.json`. |
+| `opencti-indicators` | Only malicious and suspicious indicators, plus the IntelScope identity. Requests linked observables on import. |
 | `html` | Self-contained report to hand to a stakeholder. No external assets, all values HTML-escaped. |
 
 ## OpenCTI bundle
@@ -357,6 +378,13 @@ only, so the verdict doesn't change.
 `--format opencti` (or an output file ending `.opencti.json`) writes what you would otherwise create by
 hand in OpenCTI. Import it under **Data > Import**, or in the dashboard use **Export for OpenCTI** after a
 triage run and **Download OpenCTI bundle** in the IOC tracker.
+
+Use **OpenCTI investigation** to review individual indicators, download the smaller
+`opencti-indicators` bundle or add them directly to an investigation. Only the direct action
+changes an investigation. Both OpenCTI exports use the same indicator IDs and STIX patterns.
+The OpenCTI property extension carries the threat score. Source confidence is separate.
+The full bundle includes explicit `based-on` relationships, so it disables automatic
+observable creation. The indicator-only download has no TLP markings or Report.
 
 | Created | From |
 |---|---|
@@ -430,7 +458,7 @@ limit and weight, implement `_lookup()`, then register it in `providers/__init__
   passed as arguments, logged or written to output.
 - Every indicator is treated as hostile input: HTML output is escaped, CSV cells are
   neutralised, and STIX patterns are escaped.
-- IntelScope only *looks up* indicators. It never connects to them.
+- IntelScope never connects to the indicator itself. An explicit OpenCTI investigation action can write to your platform.
 - `intelscope serve` listens on `127.0.0.1` only, rejects requests with a foreign `Host`
   header (DNS rebinding) and needs a per-run token that only the page it serves can read, so
   another website in your browser cannot spend your API quota. Keys never reach the browser.

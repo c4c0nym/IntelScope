@@ -103,6 +103,14 @@ calls the third-party APIs directly with `fetch` (for example dashboard.html:318
 3383, 3413, 3418), using the API key from the browser's storage. It does not call the Python
 server's `/api/` routes at all.
 
+**OpenCTI investigations.** The review and download actions work offline. Loading
+investigations reads workspace metadata from the configured OpenCTI server. On confirmation,
+the dashboard sends selected indicator patterns, types, names and available scores to that
+server, requests linked observables and appends indicator IDs to the selected investigation.
+These requests use the configured token directly over HTTPS or loopback HTTP. They do
+not use the relay or follow redirects. The lookup toggle controls triage only. The
+downloadable STIX file can include evidence that the direct write omits.
+
 - **Where keys are kept:** "Save in this browser" writes to `localStorage` under `keys.<source>`
   (dashboard.html:4327). "This tab only" writes to `sessionStorage` (dashboard.html:4328). The
   page warns that saved keys are plain text in the browser profile (dashboard.html:1458).

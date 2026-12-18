@@ -27,7 +27,12 @@ from intelscope.palette import (
 )
 from intelscope.providers import LABELS
 
-FORMATS = ("table", "json", "csv", "stix", "opencti", "html", "md")
+FORMATS = ("table", "json", "csv", "stix", "opencti", "opencti-indicators", "html", "md")
+OPENCTI_EXTENSION = "extension-definition--ea279b3e-5c71-4632-ac08-831c66a786ba"
+OPENCTI_TYPES = {
+    "ipv4": "IPv4-Addr", "ipv6": "IPv6-Addr", "domain": "Domain-Name", "url": "Url",
+    "md5": "StixFile", "sha1": "StixFile", "sha256": "StixFile",
+}
 
 # Malicious is shown as a triforce in HTML: one fixed-size icon, so it cannot overflow the pill.
 TRIFORCE_SVG = (
@@ -124,9 +129,30 @@ def _stix_escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace("'", "\\'")
 
 
+def indicator_id(ioc_type: str, value: str) -> str:
+    key = f"{ioc_type}:{value}"
+    return f"indicator--{uuid.uuid5(STIX_NAMESPACE, key)}"
+
+
+def opencti_extensions(ioc_type: str, score: int | None, *, create_observables: bool) -> dict:
+    """Full bundles already supply the observable and its based-on relationship."""
+    props: dict[str, object] = {
+        "extension_type": "property-extension",
+        "main_observable_type": OPENCTI_TYPES[ioc_type],
+        "create_observables": create_observables,
+    }
+    if isinstance(score, int):
+        props["score"] = score
+    return {OPENCTI_EXTENSION: props}
+
+
 def stix_pattern(item: EnrichedIOC) -> str:
-    v = _stix_escape(item.ioc.value)
-    t = item.ioc.type
+    return pattern_for(item.ioc.type.value, item.ioc.value)
+
+
+def pattern_for(ioc_type: str, value: str) -> str:
+    v = _stix_escape(value)
+    t = IOCType(ioc_type)
     if t is IOCType.IPV4:
         return f"[ipv4-addr:value = '{v}']"
     if t is IOCType.IPV6:
@@ -142,6 +168,8 @@ def stix_pattern(item: EnrichedIOC) -> str:
 def to_stix(
     items: Sequence[EnrichedIOC],
     include: tuple[Verdict, ...] = (Verdict.MALICIOUS, Verdict.SUSPICIOUS),
+    *,
+    opencti: bool = False,
 ) -> str:
     """STIX 2.1 bundle of Indicator objects for actionable verdicts only."""
     ts = _stix_time(_now())
@@ -160,12 +188,15 @@ def to_stix(
     for item in items:
         if item.verdict not in include:
             continue
-        key = f"{item.ioc.type.value}:{item.ioc.value}"
+        profile: dict[str, object] = {"confidence": item.score}
+        if opencti:
+            # pycti reads the threat score independently of source confidence.
+            profile = {"extensions": opencti_extensions(item.ioc.type.value, item.score, create_observables=True)}
         objects.append(
             {
                 "type": "indicator",
                 "spec_version": "2.1",
-                "id": f"indicator--{uuid.uuid5(STIX_NAMESPACE, key)}",
+                "id": indicator_id(item.ioc.type.value, item.ioc.value),
                 "created_by_ref": identity_id,
                 "created": ts,
                 "modified": ts,
@@ -180,7 +211,7 @@ def to_stix(
                 "pattern_type": "stix",
                 "pattern_version": "2.1",
                 "valid_from": ts,
-                "confidence": item.score,
+                **profile,
                 "labels": [item.verdict.value],
             }
         )
@@ -377,8 +408,8 @@ def render(fmt: str, items: Sequence[EnrichedIOC], **options: object) -> str:
         return to_json(items)
     if fmt == "csv":
         return to_csv(items)
-    if fmt == "stix":
-        return to_stix(items)
+    if fmt in ("stix", "opencti-indicators"):
+        return to_stix(items, opencti=fmt == "opencti-indicators")
     if fmt == "opencti":
         from intelscope.opencti_export import findings_from_items, to_opencti
 

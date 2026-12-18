@@ -14,11 +14,13 @@ anything else logged as an error fails the test.
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Iterator
 
 import pytest
 
+from intelscope.export import OPENCTI_EXTENSION
 from intelscope.server import serve
 
 pytestmark = pytest.mark.e2e
@@ -118,6 +120,126 @@ def test_triage_runs_and_shows_verdicts(page, dashboard_url):
 
     assert page.state["page_errors"] == []
     assert _unexpected_console_errors(page.state) == []
+
+
+def test_opencti_paste_and_triage_download(page, dashboard_url):
+    page.goto(dashboard_url)
+    page.click("button[data-go=triage]")
+    page.fill("#tr-in", "192.0.2[.]10 192.0.2.10 example.test")
+    page.click("#oc-manual")
+    assert page.locator("#oc-rows tr").count() == 2
+    assert page.locator("#oc-load").is_disabled()
+    page.locator("#oc-rows input").last.uncheck()
+    with page.expect_download() as download:
+        page.click("#oc-file")
+    identity, ind = json.loads(download.value.path().read_bytes())["objects"]
+    assert ind["created_by_ref"] == identity["id"]
+    assert ind["pattern"] == "[ipv4-addr:value = '192.0.2.10']"
+    assert ind["indicator_types"] == ["malicious-activity"]
+    ext = ind["extensions"][OPENCTI_EXTENSION]
+    assert ext["main_observable_type"] == "IPv4-Addr" and ext["create_observables"]
+    assert "score" not in ext and "confidence" not in ind
+    page.click("#oc-close")
+    page.click("#tr-demo")
+    page.click('#tr-filter [data-v="suspicious"]')
+    page.click("#oc-triage")
+    with page.expect_download() as download:
+        page.click("#oc-file")
+    _, suspect = json.loads(download.value.path().read_bytes())["objects"]
+    assert suspect["indicator_types"] == ["anomalous-activity"]
+    assert suspect["extensions"][OPENCTI_EXTENSION]["score"] == 48
+    page.click("#oc-close")
+    with page.expect_download() as download:
+        page.click("#tr-oc")
+    objects = json.loads(download.value.path().read_bytes())["objects"]
+    linked = next(o for o in objects if o["id"] == suspect["id"])
+    assert linked["pattern"] == suspect["pattern"]
+    assert linked["extensions"][OPENCTI_EXTENSION] == {
+        **suspect["extensions"][OPENCTI_EXTENSION], "create_observables": False,
+    }
+    assert any(o["type"] == "report" and linked["id"] in o["object_refs"] for o in objects)
+    assert any(o.get("relationship_type") == "based-on" and o["source_ref"] == linked["id"] for o in objects)
+    assert not page.state["aborted"] and not page.state["page_errors"]
+
+
+def test_tracker_relationship_survives_investigation_review(page, dashboard_url):
+    page.goto(dashboard_url)
+    page.click("button[data-go=tracker]")
+    page.fill("#oc-sv", "Demo actor")
+    page.select_option("#oc-rt", "uses")
+    page.fill("#oc-tv", "Demo malware")
+    page.select_option("#oc-rtlp", "AMBER+STRICT")
+    page.click("#oc-radd")
+    assert page.locator("#oc-rtable tbody").get_by_text("Demo actor", exact=False).count() == 1
+
+    page.click("button[data-go=triage]")
+    page.fill("#tr-in", "192.0.2.10")
+    page.click("#oc-manual")
+    page.click("#oc-close")
+    page.click("button[data-go=tracker]")
+    with page.expect_download() as download:
+        page.click("#tk-oc")
+    objects = {o["id"]: o for o in json.loads(download.value.path().read_bytes())["objects"]}
+    rel = next(o for o in objects.values() if o.get("relationship_type") == "uses")
+    assert objects[rel["source_ref"]]["name"] == "Demo actor"
+    assert objects[rel["target_ref"]]["name"] == "Demo malware"
+    assert objects[rel["object_marking_refs"][0]]["name"] == "TLP:AMBER+STRICT"
+    assert not page.state["aborted"] and not page.state["page_errors"]
+
+
+def test_opencti_append_to_investigation(page, dashboard_url):
+    writes = []
+    graph = {"type": "investigation", "id": "graph", "name": "Incident", "currentUserAccessRight": "edit",
+             "investigated_entities_ids": ["existing"]}
+
+    def graphql(route):
+        doc = route.request.post_data_json
+        query, variables = doc["query"], doc["variables"]
+        if "workspaces(" in query:
+            nodes = [graph, dict(graph, currentUserAccessRight="view"), dict(graph, type="dashboard")]
+            data = {"workspaces": {"edges": [{"node": node} for node in nodes], "pageInfo": {"hasNextPage": False}}}
+        elif "workspace(" in query:
+            data = {"workspace": graph}
+        elif "indicatorAdd(" in query:
+            writes.append(variables)
+            data = {"indicatorAdd": {"id": "existing" if len(writes) == 1 else "new"}}
+        else:
+            writes.append(variables)
+            data = {"workspaceFieldPatch": {"id": "graph", "investigated_entities_ids": ["existing", "new"]}}
+        route.fulfill(json={"data": data})
+
+    page.route(dashboard_url + "graphql", graphql)
+    page.goto(dashboard_url)
+    page.click("button[data-go=triage]")
+    page.fill("#tr-in", "192.0.2.10 192.0.2.11")
+    page.click("#oc-manual")
+    page.click("#oc-setup")
+    page.fill("#ks-opencti-url", dashboard_url)
+    page.fill("#ks-opencti-api_key", "fixture")
+    page.click('[data-p="opencti"] [data-act="session"]')
+    page.click("button[data-go=triage]")
+    page.click("#oc-manual")
+    page.click("#oc-load")
+    page.wait_for_selector("#oc-add:enabled")
+    assert page.locator("#oc-workspace option").count() == 2
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.click("#oc-add")
+    page.wait_for_selector("#oc-add:enabled")
+    assert not writes
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("#oc-add")
+    page.wait_for_selector('#oc-status:has-text("1 added, 1 already")', timeout=5000)
+    first, second, patch = writes
+    assert first["input"]["x_opencti_main_observable_type"] == "IPv4-Addr"
+    assert first["input"]["indicator_types"] == ["malicious-activity"]
+    assert first["input"]["createObservables"] is True
+    assert second["input"]["pattern"] == "[ipv4-addr:value = '192.0.2.11']"
+    assert patch == {"id": "graph", "input": [{"key": "investigated_entities_ids", "operation": "add", "value": ["new"]}]}
+    page.route(dashboard_url + "graphql", lambda route: route.fulfill(json={"errors": [{"message": "Read denied"}]}))
+    page.click("#oc-add")
+    page.wait_for_selector('#oc-status:has-text("Read denied")', timeout=5000)
+    assert len(writes) == 3
+    assert not page.state["page_errors"]
 
 
 def test_sidebar_views_switch_without_errors(page, dashboard_url):

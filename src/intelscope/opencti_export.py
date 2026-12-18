@@ -29,7 +29,14 @@ from typing import Any
 
 from intelscope import __version__
 from intelscope.countries import country_name
-from intelscope.export import STIX_NAMESPACE, _stix_escape, _stix_time
+from intelscope.export import (
+    OPENCTI_TYPES,
+    STIX_NAMESPACE,
+    _stix_time,
+    indicator_id,
+    opencti_extensions,
+    pattern_for,
+)
 
 SCO_NAMESPACE = uuid.UUID("00abedb4-aa42-466c-9c01-fed23315a9b7")  # STIX 2.1 SCO id namespace
 ACTIONABLE = ("malicious", "suspicious")
@@ -43,15 +50,6 @@ _STD_TLP = {
     "GREEN": ("34098fce-860f-48ae-8e50-ebd3cc5e41da", "green"),
     "AMBER": ("f88d31f6-486f-44da-b317-01333bde0b82", "amber"),
     "RED": ("5e57c739-391a-4eb3-b6be-7d15ca92d5ed", "red"),
-}
-_MAIN_TYPE = {
-    "ipv4": "IPv4-Addr",
-    "ipv6": "IPv6-Addr",
-    "domain": "Domain-Name",
-    "url": "Url",
-    "md5": "StixFile",
-    "sha1": "StixFile",
-    "sha256": "StixFile",
 }
 _HASH_KEY = {"md5": "MD5", "sha1": "SHA-1", "sha256": "SHA-256"}
 _DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
@@ -170,14 +168,6 @@ _SCO_KIND = {"ipv4": "ipv4-addr", "ipv6": "ipv6-addr", "domain": "domain-name", 
 _TLP_ORDER = ["CLEAR", "GREEN", "AMBER", "AMBER+STRICT", "RED"]
 
 
-def _pattern(ioc_type: str, value: str) -> str:
-    v = _stix_escape(value)
-    if ioc_type in _HASH_KEY:
-        key = _HASH_KEY[ioc_type]
-        return f"[file:hashes.{key if key == 'MD5' else repr(key)} = '{v}']"
-    return f"[{_SCO_KIND[ioc_type]}:value = '{v}']"
-
-
 def _enrichment(f: dict[str, Any]) -> dict[str, Any]:
     """Facts the sources returned, in one place: AS, country, malware families, labels, links, DNS."""
     ioc_type, value = f["type"], f["ioc"]
@@ -276,7 +266,7 @@ def to_opencti(
             if val and not f.get(key):
                 f[key] = val
         verdict = f.get("verdict") or ""
-        if verdict == "benign" or f.get("allowlisted") or f["type"] not in _MAIN_TYPE:
+        if verdict == "benign" or f.get("allowlisted") or f["type"] not in OPENCTI_TYPES:
             continue
         level = _tlp(f["tlp"]) if f.get("tlp") else default_tlp
         marks = mark(level)
@@ -311,7 +301,7 @@ def to_opencti(
             ind: dict[str, Any] = {
                 "type": "indicator",
                 "spec_version": "2.1",
-                "id": _uuid5("indicator", f"{ioc_type}:{value}"),
+                "id": indicator_id(ioc_type, value),
                 "created_by_ref": who,
                 "created": b.ts,
                 "modified": b.ts,
@@ -320,17 +310,17 @@ def to_opencti(
                 "indicator_types": [
                     "malicious-activity" if verdict != "suspicious" else "anomalous-activity"
                 ],
-                "pattern": _pattern(ioc_type, value),
+                "pattern": pattern_for(ioc_type, value),
                 "pattern_type": "stix",
                 "pattern_version": "2.1",
                 "valid_from": (f["date"] + "T00:00:00.000Z") if f.get("date") else b.ts,
-                "confidence": CONFIDENCE.get(
-                    f.get("confidence") or "", score if isinstance(score, int) else 50
-                ),
                 "labels": labels,
                 "object_marking_refs": marks,
-                "x_opencti_main_observable_type": _MAIN_TYPE[ioc_type],
+                "x_opencti_main_observable_type": OPENCTI_TYPES[ioc_type],
+                "extensions": opencti_extensions(ioc_type, score, create_observables=False),
             }
+            if f.get("confidence") in CONFIDENCE:
+                ind["confidence"] = CONFIDENCE[f["confidence"]]
             if isinstance(score, int):
                 ind["x_opencti_score"] = score
             if info["refs"]:

@@ -4,7 +4,16 @@ import json
 
 from conftest import result
 
-from intelscope.export import infer_format, stix_pattern, to_csv, to_html, to_json, to_stix
+from intelscope.export import (
+    OPENCTI_EXTENSION,
+    infer_format,
+    render,
+    stix_pattern,
+    to_csv,
+    to_html,
+    to_json,
+    to_stix,
+)
 from intelscope.models import IOC, EnrichedIOC, IOCType, Verdict
 
 
@@ -40,6 +49,44 @@ def test_stix_bundle_only_actionable_and_deterministic_ids():
     assert indicators[0]["created"].endswith("Z") and len(indicators[0]["created"]) == 24
     again = json.loads(to_stix(ITEMS))
     assert again["objects"][1]["id"] == bundle["objects"][1]["id"]
+
+
+def test_opencti_profile():
+    cases = [
+        ("192.0.2.10", IOCType.IPV4, "IPv4-Addr"),
+        ("2001:db8::1", IOCType.IPV6, "IPv6-Addr"),
+        ("test.example", IOCType.DOMAIN, "Domain-Name"),
+        ("https://test.example/a'b", IOCType.URL, "Url"),
+        ("a" * 32, IOCType.MD5, "StixFile"),
+        ("b" * 40, IOCType.SHA1, "StixFile"),
+        ("c" * 64, IOCType.SHA256, "StixFile"),
+    ]
+    rows = [item(v, t, Verdict.MALICIOUS, 91) for v, t, _ in cases] + ITEMS[1:]
+    plain = json.loads(render("stix", rows))["objects"][1:]
+    indicators = json.loads(render("opencti-indicators", rows))["objects"][1:]
+    bundle = json.loads(render("opencti", rows))["objects"]
+    full = {o["id"]: o for o in bundle if o["type"] == "indicator"}
+    assert set(full) == {o["id"] for o in indicators}
+    assert infer_format("results.opencti.json") == "opencti"
+    assert len(indicators) == len(cases) + 1
+    assert indicators[0]["pattern"] == "[ipv4-addr:value = '192.0.2.10']"
+    assert indicators[0]["indicator_types"] == ["malicious-activity"]
+    assert indicators[-1]["indicator_types"] == ["anomalous-activity"]
+    for ind, original, expected in zip(indicators, plain, [c[2] for c in cases] + ["Domain-Name"], strict=True):
+        assert ind["id"] == original["id"] and ind["pattern"] == original["pattern"]
+        assert "confidence" not in ind and "extensions" not in original
+        assert ind["extensions"][OPENCTI_EXTENSION] == {
+            "extension_type": "property-extension", "main_observable_type": expected,
+            "create_observables": True, "score": original["confidence"],
+        }
+        linked = full[ind["id"]]
+        assert linked["pattern"] == ind["pattern"]
+        assert linked["indicator_types"] == ind["indicator_types"]
+        assert "confidence" not in linked
+        assert linked["extensions"][OPENCTI_EXTENSION] == {
+            **ind["extensions"][OPENCTI_EXTENSION], "create_observables": False,
+        }
+        assert any(o.get("relationship_type") == "based-on" and o["source_ref"] == linked["id"] for o in bundle)
 
 
 def test_csv_neutralises_formula_injection():
