@@ -3093,24 +3093,38 @@ function tiRefang(v){
 }
 function tiTrim(v){if(SCHEME_RE.test(v))return v;return v.replace(/^[(\[{<"']+/,'').replace(/[)\]}>"',;!?]+$/,'');}
 function tiDropPort(v){
+  const b=v.match(/^\[?([0-9a-f.]*:[0-9a-f.]*:[0-9a-f:.]*)\]:(\d{1,5})$/i);
+  if(b&&+b[2]>0&&+b[2]<65536)return b[1];
   if((v.match(/:/g)||[]).length===1&&!SCHEME_RE.test(v)){const [h,p]=v.split(':');if(/^\d+$/.test(p)&&+p>0&&+p<65536)return h;}
   return v;
+}
+const tiIsDomain=h=>DOMAIN_RE.test(h)&&!NOT_TLDS.has(h.split('.').pop());
+const tiIsIP=v=>!!(parseIPv4(v)||parseIPv6(v));
+/* "evil.test/path" as reports write it -> "http://evil.test/path". CIDR ranges are not URLs. */
+function tiSchemelessUrl(v){
+  const at=v.indexOf('/');if(at<0)return null;
+  const host=tiDropPort(v.slice(0,at)),path=v.slice(at+1);
+  if(tiIsIP(host)){if(host.includes(':')||tiIsIP(path)||(/^\d+$/.test(path)&&+path<=32))return null;}
+  else if(!tiIsDomain(host.toLowerCase().replace(/\.$/,'')))return null;
+  return 'http://'+v;
+}
+function tiUrl(value,original){
+  try{const u=new URL(value);if((u.protocol==='http:'||u.protocol==='https:')&&u.hostname)return {value,type:'url',original};}catch(e){}
+  return null;
 }
 function tiClassify(raw){
   const original=String(raw).trim();
   const value=tiDropPort(tiTrim(tiRefang(original)));
   if(!value)return null;
-  if(SCHEME_RE.test(value)){
-    try{const u=new URL(value);if((u.protocol==='http:'||u.protocol==='https:')&&u.hostname)return {value,type:'url',original};}catch(e){}
-    return null;
-  }
+  if(SCHEME_RE.test(value))return tiUrl(value,original);
   const o=parseIPv4(value);if(o)return {value:o.join('.'),type:'ipv4',original};
   const zm=value.replace(/^\[|\]$/g,'').match(/^([^%]+)(%[\w.-]+)?$/);
   const w=zm&&parseIPv6(zm[1]);if(w)return {value:v6str(w,zm[2]),type:'ipv6',original};
   if(HASHLEN[value.length]&&/^[0-9a-f]+$/i.test(value))return {value:value.toLowerCase(),type:HASHLEN[value.length],original};
   const host=value.toLowerCase().replace(/\.$/,'');
-  if(DOMAIN_RE.test(host)&&!NOT_TLDS.has(host.split('.').pop()))return {value:host,type:'domain',original};
-  return null;
+  if(tiIsDomain(host))return {value:host,type:'domain',original};
+  const url=tiSchemelessUrl(value);
+  return url?tiUrl(url,original):null;
 }
 function tiParse(text){
   const seen=new Set(),iocs=[],rejected=[];
@@ -3137,7 +3151,9 @@ const AL_DOMAINS=['google.com','gstatic.com','googleapis.com','microsoft.com','w
   'apple.com','icloud.com','mozilla.org','cloudflare.com'];
 const USER_CONTENT_HOSTS=['storage.googleapis.com','drive.google.com','docs.google.com','sites.google.com','script.google.com',
   'firebasestorage.googleapis.com','onedrive.live.com','1drv.ms','sharepoint.com','blob.core.windows.net','web.core.windows.net',
-  'azurewebsites.net','pages.dev','workers.dev'];
+  'azurewebsites.net','pages.dev','workers.dev',
+  'drive.usercontent.google.com','commondatastorage.googleapis.com','forms.google.com',
+  'forms.office.com','forms.microsoft.com','sway.office.com'];
 const under=(d,p)=>d===p||d.endsWith('.'+p);
 function alBuild(){
   const ips=new Set(CFG.defaultAllowlist?AL_IPS:[]),doms=new Set(CFG.defaultAllowlist?AL_DOMAINS:[]),nets=[];
@@ -3700,8 +3716,9 @@ function cacheClear(oldOnly){
 function assess(results,allowReason){
   if(allowReason)return [0,'benign',['allowlisted: '+allowReason]];
   const ok=results.filter(r=>r.ok);
+  const failed=results.filter(r=>!r.ok&&r.error).map(r=>'not checked: '+r.provider+' ('+r.error+')');
   if(!ok.length){const errs=results.filter(r=>r.error).map(r=>r.provider+': '+r.error);return [0,'unknown',errs.length?errs:['no source could be queried']];}
-  if(!ok.some(r=>r.found))return [0,'unknown',['no source has a record of this indicator']];
+  if(!ok.some(r=>r.found))return [0,'unknown',[(failed.length?'no source that answered':'no source')+' has a record of this indicator',...failed]];
   const sig=ok.filter(r=>r.score).map(r=>[r.score*((SRC[r.provider]||{}).weight||1),r]).sort((a,b)=>b[0]-a[0]);
   let reasons=sig.map(([,r])=>r.provider+': '+r.summary);
   const top=sig.length?sig[0][0]:0;
@@ -3710,12 +3727,12 @@ function assess(results,allowReason){
   const ben=ok.filter(r=>r.benign);
   if(ben.length){
     const br=ben.map(r=>r.provider+': '+r.summary);
-    if(top<50)return [0,'benign',br.concat(reasons)];
+    if(top<50)return [0,'benign',br.concat(reasons,failed)];
     score-=20;reasons.push('conflict: '+ben.map(r=>r.provider).join(', ')+' report this as benign');
   }
   score=Math.round(Math.max(0,Math.min(100,score)));
   if(!sig.length)reasons=['seen by sources, but none flag it as malicious'];
-  return [score,score>=70?'malicious':score>=40?'suspicious':'low',reasons];
+  return [score,score>=70?'malicious':score>=40?'suspicious':'low',reasons.concat(failed)];
 }
 
 /* ---- evidence details (shared by triage and the tracker) ---- */
@@ -4526,6 +4543,7 @@ const BROWSER_NOTE={
 const RELAY_CODE=`// IntelScope relay: a tiny Cloudflare Worker that lets this page reach sources that block web pages.
 // Cloudflare dashboard > Workers & Pages > Create > Worker > Edit code > paste this > Deploy.
 // Then Settings > Variables and secrets > add a secret named TOKEN, and put the same value in IntelScope.
+// Required: without TOKEN the Worker refuses every request.
 const ALLOW = ["www.virustotal.com","api.abuseipdb.com","urlhaus-api.abuse.ch","threatfox-api.abuse.ch",
   "api.greynoise.io","internetdb.shodan.io","api.platform.censys.io","search.censys.io","urlscan.io",
   "rdap.org","api.mnemonic.no","stat.ripe.net","www.spamhaus.org"];
@@ -4539,7 +4557,7 @@ export default {
   async fetch(req, env) {
     const h = cors(req);
     if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: h});
-    if (env.TOKEN && req.headers.get("X-Relay-Token") !== env.TOKEN) return new Response("forbidden", {status: 403, headers: h});
+    if (!env.TOKEN || req.headers.get("X-Relay-Token") !== env.TOKEN) return new Response("forbidden", {status: 403, headers: h});
     let u;
     try { u = new URL(new URL(req.url).searchParams.get("url")); } catch (e) { return new Response("bad url", {status: 400, headers: h}); }
     if (u.protocol !== "https:" || !ALLOW.includes(u.hostname)) return new Response("host not allowed", {status: 403, headers: h});
@@ -4549,8 +4567,22 @@ export default {
       if (["host","origin","referer","cookie","x-relay-token","x-forwarded-for","x-real-ip"].includes(n) || n.startsWith("cf-")) continue;
       fwd.set(k, v);
     }
-    const r = await fetch(u.toString(), {method: req.method, headers: fwd,
-      body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer(), redirect: "follow"});
+    let r = await fetch(u.toString(), {method: req.method, headers: fwd,
+      body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer(), redirect: "manual"});
+    // Redirects are checked one by one. Keys only ever go to the listed hosts. rdap.org sends you on to
+    // the domain's registry, so that one may leave the list, but without any of your headers.
+    let from = u;
+    for (let hop = 0; [301, 302, 303, 307, 308].includes(r.status); hop++) {
+      let next;
+      try { next = new URL(r.headers.get("Location"), from); } catch (e) { return new Response("bad redirect", {status: 502, headers: h}); }
+      const listed = next.protocol === "https:" && ALLOW.includes(next.hostname);
+      const registry = next.protocol === "https:" && u.hostname === "rdap.org";
+      if (hop >= 5 || req.method !== "GET" || !(listed || registry))
+        return new Response("redirect not allowed", {status: 403, headers: h});
+      r = await fetch(next.toString(), {method: "GET", redirect: "manual",
+        headers: listed && next.hostname === u.hostname ? fwd : {"Accept": "application/rdap+json, application/json"}});
+      from = next;
+    }
     const out = new Response(r.body, r);
     for (const [k, v] of Object.entries(h)) out.headers.set(k, v);
     return out;
@@ -4590,7 +4622,7 @@ function ksRender(){
     <p class="note">Browsers only let a page read an answer when the source says web pages may call it. Shodan InternetDB, RDAP and RIPEstat normally do. VirusTotal, AbuseIPDB and Censys normally do not, so a page alone cannot use them. Two ways round it: use the <i>open</i> link in the evidence to check that source by hand, or run a small relay of your own. The relay below is a free Cloudflare Worker you set up in the Cloudflare website, no software to install. Your keys and indicators then pass through that Worker, which you control. Do not use public CORS proxies: they would see your keys.</p>
     <div class="tkform">
       <div class="wide"><label for="cf-relay">Relay URL</label><input class="t" id="cf-relay" placeholder="https://intelscope-relay.yourname.workers.dev" value="${esc(CFG.relay)}" autocomplete="off" spellcheck="false"></div>
-      <div><label for="cf-relaytoken">Relay token</label><input class="t" id="cf-relaytoken" type="password" value="${esc(CFG.relayToken)}" autocomplete="off" placeholder="The TOKEN secret of your Worker"></div>
+      <div><label for="cf-relaytoken">Relay token</label><input class="t" id="cf-relaytoken" type="password" value="${esc(CFG.relayToken)}" autocomplete="off" placeholder="Required: the TOKEN secret of your Worker"></div>
       <div><label for="cf-relaymode">Use the relay</label><select class="t" id="cf-relaymode">
         <option value="off"${CFG.relayMode==='off'?' selected':''}>Never</option>
         <option value="fallback"${CFG.relayMode==='fallback'?' selected':''}>Only when a source blocks the browser</option>

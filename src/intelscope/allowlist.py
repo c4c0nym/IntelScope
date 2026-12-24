@@ -34,6 +34,8 @@ USER_CONTENT_HOSTS = {
     "script.google.com", "firebasestorage.googleapis.com", "onedrive.live.com", "1drv.ms",
     "sharepoint.com", "blob.core.windows.net", "web.core.windows.net", "azurewebsites.net",
     "pages.dev", "workers.dev",
+    "drive.usercontent.google.com", "commondatastorage.googleapis.com", "forms.google.com",
+    "forms.office.com", "forms.microsoft.com", "sway.office.com",
 }
 
 
