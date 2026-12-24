@@ -74,7 +74,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-verdict", choices=[v.value for v in Verdict],
                    help="only output results at or above this verdict")
     p.add_argument("--fail-on", choices=["malicious", "suspicious"],
-                   help="exit with status 1 if any indicator reaches this verdict")
+                   help="exit with status 1 if any indicator reaches this verdict, or 3 if one could "
+                   "not be checked by any source")
     p.add_argument("-w", "--workers", type=int, default=8, help="concurrent lookups (default: 8)")
     p.add_argument("--demo", action="store_true",
                    help="run offline against canned sample data (no keys, no network)")
@@ -132,7 +133,7 @@ def _serve_main(argv: Sequence[str]) -> int:
 
     p = argparse.ArgumentParser(
         prog="intelscope serve",
-        description="Open the intelscope dashboard on 127.0.0.1 with live enrichment.",
+        description="Open the dashboard on 127.0.0.1. It works the same as opening dashboard.html as a file.",
     )
     p.add_argument("--port", type=int, default=8765, help="port to listen on (default: 8765)")
     p.add_argument("--demo", action="store_true", help="canned offline data, no keys or network")
@@ -293,6 +294,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         threshold = Verdict(args.fail_on).rank
         if any(r.verdict.rank >= threshold for r in results):
             return 1
+        unchecked = [r for r in results if not r.allowlisted and not any(s.ok for s in r.results)]
+        if unchecked:  # "nothing found" must not look the same as "nothing was checked"
+            err.print(f"[error]error:[/] {len(unchecked)} indicator(s) could not be checked by any source")
+            return 3
     return 0
 
 

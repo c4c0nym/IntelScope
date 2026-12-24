@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import unicodedata
 from collections.abc import Iterable
 from urllib.parse import urlsplit
+
+import idna
 
 from intelscope.models import IOC, IOCType
 
@@ -38,8 +41,10 @@ _SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*://", re.I)
 _TOKEN_SPLIT = re.compile(r"[\s,;|]+")
 # Bullets, list numbering and stray punctuation pasted along with indicators are not indicators.
 _JUNK_TOKEN = re.compile(r"^(?:[\W_]+|\d{1,3}[.)])$")
-_LEADING = "([{<\"'"
-_TRAILING = ")]}>\"',;!?"
+_CURLY = "“”„‘’«»"
+_LEADING = "([{<\"'" + _CURLY
+_TRAILING = ")]}>\"',;!?" + _CURLY
+_HOST_PART = re.compile(r"^([a-z][a-z0-9+.-]*://(?:[^/?#@]*@)?)?([^/?#:@\[\]]+)(.*)$", re.I | re.S)
 _INLINE_COMMENT = re.compile(r"\s#")
 # "[2001:db8::1]:443", after the leading bracket may already have been trimmed off.
 _BRACKET_PORT = re.compile(r"^\[?([0-9a-fA-F.]*:[0-9a-fA-F.]*:[0-9a-fA-F:.]*)\]:(\d{1,5})$")
@@ -76,6 +81,24 @@ def _drop_port(value: str) -> str:
         if port.isdigit() and 0 < int(port) < 65536:
             return host
     return value
+
+
+def _ascii_host(value: str) -> str:
+    """"аpple.com" with a Cyrillic а -> "xn--pple-43d.com", the form every source knows it by.
+
+    Works on a bare host and on a URL. Only letters, digits and marks are converted, so stray
+    punctuation never turns into an indicator.
+    """
+    m = _HOST_PART.match(value)
+    if not m or m[2].isascii():
+        return value
+    host = m[2]
+    if not all(c in "._-" or unicodedata.category(c)[0] in "LMN" for c in host):
+        return value
+    try:
+        return (m[1] or "") + idna.encode(host, uts46=True).decode("ascii") + m[3]
+    except idna.IDNAError:
+        return value
 
 
 def _is_domain(host: str) -> bool:
@@ -116,7 +139,7 @@ def _url(value: str, original: str) -> IOC | None:
 def classify(raw: str) -> IOC | None:
     """Return a normalised IOC, or None if the string is not a supported indicator."""
     original = raw.strip()
-    value = _drop_port(_trim(refang(original)))
+    value = _ascii_host(_drop_port(_trim(refang(original))))
     if not value:
         return None
 

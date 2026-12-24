@@ -21,11 +21,12 @@ dependencies = [
     "requests>=2.31",
     "rich>=13.7",
     "python-dotenv>=1.0",
+    "idna>=3.4",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
-e2e = ["pytest>=8.0", "playwright>=1.40"]
+e2e = ["pytest>=8.0", "playwright>=1.40", "pytest-playwright>=0.5"]
 
 [project.scripts]
 intelscope = "intelscope.cli:main"

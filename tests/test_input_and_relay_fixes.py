@@ -18,6 +18,7 @@ VALUES = [
     "http://[abc]/", "http://[1.2.3.4", "hxxp://evil[.]com]/x",
     "evil[.]test/path", "evil.test:8080/a?b=1", "198.51.100.23/gate.php",
     "[2001:db8::1]:443", "([2001:db8::1]:443)",
+    "аpple[.]com", "http://аpple.com:8080/x?q=é", "münchen.de", "“evil.test”", "«résumé.pdf»", "x→y.com",
     "1.2.3.0/24", "198.51.100.1/198.51.100.2", "and/or", "invoice.exe/x", "2001:db8::/32",
 ]
 EXPECTED = [
@@ -25,6 +26,8 @@ EXPECTED = [
     ["url", "http://evil.test/path"], ["url", "http://evil.test:8080/a?b=1"],
     ["url", "http://198.51.100.23/gate.php"],
     ["ipv6", "2001:db8::1"], ["ipv6", "2001:db8::1"],
+    ["domain", "xn--pple-43d.com"], ["url", "http://xn--pple-43d.com:8080/x?q=é"],
+    ["domain", "xn--mnchen-3ya.de"], ["domain", "evil.test"], None, None,
     None, None, None, None, None,
 ]
 USER_HOSTS = [

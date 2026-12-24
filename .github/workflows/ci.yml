@@ -25,3 +25,15 @@ jobs:
       - run: pytest -q
       - name: Smoke test (offline demo)
         run: intelscope --demo --format stix > /dev/null
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev,e2e]"
+      - run: python -m playwright install --with-deps chromium
+      - run: pytest -q -m e2e

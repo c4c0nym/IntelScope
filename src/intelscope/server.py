@@ -1,10 +1,13 @@
-"""Local web server: serves the dashboard and a small API for enrichment, API keys and the IOC tracker.
+"""Local web server: serves the dashboard, plus a small API for scripts.
+
+The dashboard is self-contained: it does its own lookups and keeps its own keys and tracker in the
+browser, exactly as when dashboard.html is opened as a file. It does not call this API.
 
     intelscope serve            # http://127.0.0.1:8765, live lookups with your keys
     intelscope serve --demo     # same UI, canned offline data, nothing stored
 
-The API keys stay on this machine: the browser only ever talks to 127.0.0.1, and the
-server talks to the threat-intel sources. Only standard-library HTTP is used.
+The API runs the Python engine with the keys and the tracker file of the command line, and never
+returns a secret. Only standard-library HTTP is used.
 Every route except the page and /api/health needs the per-run token.
 """
 
@@ -46,6 +49,14 @@ class ApiError(Exception):
     def __init__(self, message: str, code: int = 400) -> None:
         super().__init__(message)
         self.code = code
+
+
+def demo_html() -> bytes:
+    """The page with its demo switch on: canned answers, and no lookup of any kind."""
+    page = dashboard_html()
+    if page.count(b'<html lang="en">', 0, 200) != 1:
+        raise RuntimeError("dashboard.html has no <html> tag to mark as demo")
+    return page.replace(b'<html lang="en">', b'<html lang="en" data-demo>', 1)
 
 
 def dashboard_html() -> bytes:
@@ -296,7 +307,9 @@ def make_handler(state: _State) -> type[BaseHTTPRequestHandler]:
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+            # In demo mode the browser itself refuses any request the page might still make.
+            no_network = "; connect-src 'none'" if state.demo else ""
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'" + no_network)
             self.end_headers()
             self.wfile.write(body)
 
@@ -332,7 +345,8 @@ def make_handler(state: _State) -> type[BaseHTTPRequestHandler]:
                 return self._json(403, {"error": "bad host"})
             path = urlsplit(self.path).path
             if path in ("/", "/index.html"):
-                return self._send(200, dashboard_html(), "text/html; charset=utf-8")
+                body = demo_html() if state.demo else dashboard_html()
+                return self._send(200, body, "text/html; charset=utf-8")
             if path == "/api/health":
                 return self._json(
                     200,

@@ -5,7 +5,7 @@ Runs only with ``pytest -m e2e`` (excluded from the default ``pytest -q`` run by
 
     pip install -e ".[dev,e2e]" && python -m playwright install chromium
 
-The test drives the demo server, so no real network is used: every request that
+No real network is used: every request that
 leaves the local origin is aborted, which keeps sample indicators off third-party
 sites and makes the result deterministic. Console messages produced by those
 aborted requests (CORS and resource-load failures) are expected and ignored;
@@ -36,8 +36,9 @@ EXPECTED_BLOCKED_NOISE = (
 
 
 @pytest.fixture(scope="module")
-def dashboard_url() -> Iterator[str]:
-    httpd = serve(port=0, demo=True)
+def dashboard_url(tmp_path_factory) -> Iterator[str]:
+    # Not the demo: in demo mode the page makes no requests at all (see test_standalone.py).
+    httpd = serve(port=0, use_cache=False, tracker_path=str(tmp_path_factory.mktemp("t") / "tracker.json"))
     port = httpd.server_address[1]
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()

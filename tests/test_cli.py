@@ -54,3 +54,19 @@ def test_table_output_runs(capsys):
     assert main(["--demo", "-q"]) == 0
     out = capsys.readouterr().out
     assert "MALICIOUS" in out and "198.51.100.23" in out
+
+
+def test_fail_on_does_not_pass_when_nothing_was_checked(monkeypatch, capsys, tmp_path):
+    import requests
+
+    def down(*_args, **_kwargs):
+        raise requests.ConnectionError("down")
+
+    monkeypatch.setenv("INTELSCOPE_HOME", str(tmp_path))
+    monkeypatch.setenv("VT_API_KEY", "x")
+    monkeypatch.setattr(requests.Session, "request", down)
+    args = ["45.83.64.1", "-p", "vt", "--no-cache", "--format", "json"]
+    assert main([*args, "--fail-on", "malicious"]) == 3
+    assert "could not be checked" in capsys.readouterr().err
+    assert main(args) == 0
+    assert main(["8.8.8.8", "-p", "vt", "--no-cache", "--fail-on", "malicious"]) == 0  # allowlisted
