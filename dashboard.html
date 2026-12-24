@@ -69,6 +69,8 @@ a:hover{text-decoration:underline}
 .brand .stripe{margin:10px -14px -12px}
 .brand .sub{color:var(--muted);font-size:10px;letter-spacing:.22em;text-transform:uppercase;margin-top:4px}
 .navgroup{padding:10px 8px 4px}
+.brand{position:relative}
+.brand .railbtn{display:none;position:absolute;right:12px;top:15px;max-width:58vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .navgroup .gl{font-size:9px;letter-spacing:.24em;color:var(--iris-dim);text-transform:uppercase;padding:6px 8px}
 .nav{display:flex;flex-direction:column;gap:1px}
 .nav button{
@@ -453,6 +455,10 @@ code{font-family:var(--mono);color:var(--ivory)}
   .nav{flex-direction:row;flex-wrap:wrap}
   .nav button{flex:1 1 auto}
   .kv{grid-template-columns:1fr}
+  /* the menu folds away, so a view starts at the top of the screen */
+  .brand .railbtn{display:inline-flex}
+  .brand .stripe{margin-top:12px}
+  .rail:not(.open) .navgroup,.rail:not(.open) .railfoot,.brand .sub{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.rail,.artifactbar{display:none}.view{display:block!important}}
@@ -464,6 +470,7 @@ code{font-family:var(--mono);color:var(--ivory)}
 <aside class="rail">
   <div class="brand">
     <h1><img class="logo" alt="" width="30" height="30" src="data:image/png;base64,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">IntelScope</h1>
+    <button class="btn sm railbtn" id="railbtn" aria-expanded="false">Menu</button>
     <div class="sub">OSINT desk &middot; IOC triage</div>
     <div class="stripe" aria-hidden="true"><i style="background:#ebd3a2"></i><i style="background:#a2b0ad"></i><i style="background:#c5a56e"></i><i style="background:#099197"></i><i style="background:#00978d"></i><i style="background:#b5b1d8"></i></div>
   </div>
@@ -637,6 +644,7 @@ code{font-family:var(--mono);color:var(--ivory)}
         <div><label for="ts-date">Date</label><input class="t" type="date" id="ts-date"></div>
         <div class="wide"><label for="ts-source">Source</label><input class="t" id="ts-source" maxlength="200" placeholder="Report, feed, person or case it came from" autocomplete="off"></div>
         <div class="wide"><label for="ts-context">Context</label><input class="t" id="ts-context" maxlength="2000" placeholder="Why it matters: campaign, what you saw, ticket" autocomplete="off"></div>
+        <div class="wide"><label for="ts-report">Report name</label><input class="t" id="ts-report" maxlength="200" placeholder="Optional: name of the Report in the OpenCTI bundle" autocomplete="off"></div>
         <div class="wide"><label for="ts-scope">Which results</label><select class="t" id="ts-scope"><option value="all">Everything shown</option><option value="bad">Malicious and suspicious only</option></select></div>
       </div>
       <div class="row"><button class="btn p" id="ts-add">Add to IOC list</button><button class="btn" id="ts-open">Open the IOC list</button></div>
@@ -644,14 +652,16 @@ code{font-family:var(--mono);color:var(--ivory)}
 
     <div class="row">
       <button class="btn p" id="tr-case">Log shown to case</button>
+      <button class="btn" id="tr-html" title="A page to hand over, with the TLP from the form above">Export HTML report</button>
+      <button class="btn" id="tr-md" title="A defanged table for notes and tickets, with the TLP from the form above">Export Markdown</button>
       <button class="btn" id="tr-json">Export JSON</button>
       <button class="btn" id="tr-csv">Export CSV</button>
       <button class="btn" id="tr-stix">Export STIX 2.1</button>
-      <button class="btn" id="tr-oc" title="Observables, indicators and based-on links, with the TLP, source, context and date from the form above">Export for OpenCTI</button>
+      <button class="btn" id="tr-oc" title="Observables, indicators and the AS, country, DNS and malware the sources returned, with the TLP, source, context and date from the form above">Export for OpenCTI</button>
       <button class="btn" id="oc-triage">OpenCTI investigation</button>
       <button class="btn" id="tr-defang">Copy malicious, defanged</button>
     </div>
-    <p class="mut" style="font-size:11px;margin-top:10px">Verdicts are decision support, not ground truth. Verify before blocking. STIX export contains malicious and suspicious indicators only. The OpenCTI bundle also adds the observables (not for benign results); the command line adds AS, country, DNS and malware links.</p>
+    <p class="mut" style="font-size:11px;margin-top:10px">Verdicts are decision support, not ground truth. Verify before blocking. STIX export contains malicious and suspicious indicators only. The OpenCTI bundle also adds the observables (not for benign results) and links them to the AS, country, passive DNS and malware the sources returned.</p>
   </section>
 
   <dialog class="card" id="oc-dialog" aria-labelledby="oc-heading">
@@ -697,7 +707,7 @@ code{font-family:var(--mono);color:var(--ivory)}
         <textarea class="t" id="tk-in" style="min-height:96px" spellcheck="false" placeholder="198.51.100[.]23&#10;evil-login[.]example"></textarea>
         <div class="tkform">
           <div><label for="tk-as">Create in OpenCTI as</label><select class="t" id="tk-as"><option value="ind">Observable and indicator</option><option value="obs">Observable only</option></select></div>
-          <div><label for="tk-tlp">TLP</label><select class="t" id="tk-tlp"><option>CLEAR</option><option>GREEN</option><option>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select></div>
+          <div><label for="tk-tlp">TLP</label><select class="t" id="tk-tlp"><option>CLEAR</option><option>GREEN</option><option selected>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select></div>
           <div><label for="tk-conf">Confidence</label><select class="t" id="tk-conf"><option>low</option><option selected>medium</option><option>high</option></select></div>
           <div><label for="tk-date">Date</label><input class="t" type="date" id="tk-date"></div>
           <div class="wide"><label for="tk-source">Source</label><input class="t" id="tk-source" maxlength="200" placeholder="Report, feed, person or case it came from" autocomplete="off"></div>
@@ -1779,10 +1789,18 @@ function renderStatic(sel,groups,tagFilter){
 }
 
 /* ---------------- navigation ---------------- */
+function railOpen(open){   /* phones only: the button is hidden on a wide screen */
+  const on=$('[data-nav] button.on');
+  $('.rail').classList.toggle('open',open);
+  $('#railbtn').setAttribute('aria-expanded',String(open));
+  $('#railbtn').textContent=open?'Close menu':'Menu'+(on?': '+on.lastChild.textContent:'');
+}
+$('#railbtn').addEventListener('click',()=>railOpen(!$('.rail').classList.contains('open')));
 function go(id){
   $$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
   $$('[data-nav] button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
   window.scrollTo({top:0,behavior:'instant'});
+  railOpen(false);
   location.hash=id;
   if(id==='graph'&&typeof GX!=='undefined')GX.show(true,true);
   if(id==='map'&&typeof drawMap==='function')drawMap();
@@ -2900,6 +2918,8 @@ async function addCase(value,type,note,defer){
   if(!defer){renderCase();toast('Logged to case');}
   else{clearTimeout(addCase.t);addCase.t=setTimeout(renderCase,30);}
 }
+const cleanCase=a=>a.filter(c=>c&&typeof c==='object'&&typeof c.value==='string'&&c.value&&typeof c.ts==='string')
+  .map(c=>({ts:c.ts,type:String(c.type||'text'),value:c.value,note:String(c.note||''),sha:String(c.sha||''),ref:String(c.ref||'')}));
 function caseLoad(){const c=stGet('case',[]);CASE=Array.isArray(c)?c:[];const r=stGet('caseref','');if(r)$('#cs-ref').value=r;renderCase();}
 function renderCase(){
   const tb=$('#cs-table').querySelector('tbody');
@@ -2948,7 +2968,8 @@ $('#cs-file').addEventListener('change',async e=>{
   try{
     const j=JSON.parse(await f.text());
     if(!Array.isArray(j.entries))throw 0;
-    CASE=CASE.concat(j.entries);renderCase();toast(j.entries.length+' entries imported');
+    const ok=cleanCase(j.entries);if(j.entries.length&&!ok.length)throw 0;
+    CASE=CASE.concat(ok);renderCase();toast(ok.length+' entries imported'+(ok.length<j.entries.length?', '+(j.entries.length-ok.length)+' skipped':''));
   }catch(err){toast('That file is not an IntelScope case export');}
 });
 $('#cs-wipe').addEventListener('click',()=>{
@@ -2997,6 +3018,8 @@ const TR_DEMO=/*DEMO*/[{"ioc":"198.51.100.23","type":"ipv4","original":"198.51.1
    browser, or through your own relay when a source blocks browsers), and the scoring.
    ======================================================================== */
 const APP_VERSION='web 2.0';
+/* `intelscope serve --demo` marks the page: canned answers only, no request leaves it */
+const DEMO=document.documentElement.hasAttribute('data-demo');
 const VERDICTS=['malicious','suspicious','low','unknown','benign'];
 const VRANK={benign:0,unknown:1,low:2,suspicious:3,malicious:4};
 /* One triforce instead of three stacked triangles: fixed width, so it can never overflow a pill or a button. */
@@ -3020,13 +3043,14 @@ function stKeys(prefix){
 const STORAGE_OK=(()=>{try{localStorage.setItem(STORE_PREFIX+'probe','1');localStorage.removeItem(STORE_PREFIX+'probe');return true;}catch(e){return false;}})();
 
 /* ---------------- settings ---------------- */
-const CFG=Object.assign({
+const CFG_DEFAULTS={
   relay:'',relayToken:'',relayMode:'fallback',   /* off | fallback | always */
   cacheHours:24,useCache:true,
   defaultAllowlist:true,skipReserved:true,allowlist:'',
   asnCustom:'',useDrop:true,
   timeoutSec:20
-},stGet('cfg',{}));
+};
+const CFG=Object.assign({},CFG_DEFAULTS,stGet('cfg',{}));
 function cfgSave(){stSet('cfg',CFG);}
 
 /* ---------------- IP helpers ---------------- */
@@ -3091,7 +3115,18 @@ function tiRefang(v){
      .replace(/^h(?:xx|\*\*)p(s?)(?=\[?:)/i,'http$1').replace(/^fxp(?=\[?:)/i,'ftp');
   return v;
 }
-function tiTrim(v){if(SCHEME_RE.test(v))return v;return v.replace(/^[(\[{<"']+/,'').replace(/[)\]}>"',;!?]+$/,'');}
+function tiTrim(v){if(SCHEME_RE.test(v))return v;return v.replace(/^[(\[{<"'“”„‘’«»]+/,'').replace(/[)\]}>"',;!?“”„‘’«»]+$/,'');}
+/* "аpple.com" with a Cyrillic а -> "xn--pple-43d.com", the form every source knows it by. Letters, digits and marks only. */
+function tiAscii(host){
+  if(/^[\x00-\x7f]*$/.test(host))return host;
+  if(!/^[\p{L}\p{M}\p{N}._-]+$/u.test(host))return null;
+  try{return new URL('http://'+host).hostname;}catch(e){return null;}
+}
+function tiAsciiHost(v){   /* the same for a value that may carry a scheme, port and path */
+  const m=/^([a-z][a-z0-9+.-]*:\/\/(?:[^\/?#@]*@)?)?([^\/?#:@\[\]]+)(.*)$/is.exec(v);
+  if(!m||/^[\x00-\x7f]*$/.test(m[2]))return v;
+  const a=tiAscii(m[2]);return a?(m[1]||'')+a+m[3]:v;
+}
 function tiDropPort(v){
   const b=v.match(/^\[?([0-9a-f.]*:[0-9a-f.]*:[0-9a-f:.]*)\]:(\d{1,5})$/i);
   if(b&&+b[2]>0&&+b[2]<65536)return b[1];
@@ -3114,7 +3149,7 @@ function tiUrl(value,original){
 }
 function tiClassify(raw){
   const original=String(raw).trim();
-  const value=tiDropPort(tiTrim(tiRefang(original)));
+  const value=tiAsciiHost(tiDropPort(tiTrim(tiRefang(original))));
   if(!value)return null;
   if(SCHEME_RE.test(value))return tiUrl(value,original);
   const o=parseIPv4(value);if(o)return {value:o.join('.'),type:'ipv4',original};
@@ -3196,6 +3231,7 @@ const BLOCKED=new Set();      /* sources whose direct calls the browser refused,
 const VIA_RELAY=new Set();    /* sources that answered through the relay */
 function relayOn(){return CFG.relayMode!=='off'&&/^https:\/\//i.test(CFG.relay||'');}
 async function http(src,url,opt){
+  if(DEMO)throw new NetErr('demo mode: nothing is looked up','demo');
   opt=opt||{};
   const once=async(viaRelay)=>{
     const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),(CFG.timeoutSec||20)*1000);
@@ -3883,6 +3919,13 @@ async function trRun(){
   const text=$('#tr-in').value;if(!text.trim())return toast('Paste indicators first');
   const {iocs,rejected}=tiParse(text);
   if(!iocs.length)return toast('No valid indicators found');
+  if(DEMO){
+    const canned=new Map(TR_DEMO.map(r=>[r.type+'|'+r.ioc,r]));
+    TR.results=iocs.map(i=>{const c=canned.get(i.type+'|'+i.value);
+      return c?Object.assign(JSON.parse(JSON.stringify(c)),{original:i.original}):{ioc:i.value,type:i.type,original:i.original,verdict:'unknown',score:0,allowlisted:false,
+        reasons:['demo mode: only the sample indicators have an answer'],sources:{}};});
+    TR.filter=null;trRender();$('#tr-prog').textContent='Demo mode: canned answers, nothing was looked up.';return;
+  }
   const p=plan(iocs);
   ASNCACHE=null;
   TR.results=p.rows.map(rowOut);TR.filter=null;trRender();
@@ -3944,7 +3987,8 @@ function trRender(){
 function trEvKeys(rows){const out=[];rows.forEach(r=>Object.entries(r.sources||{}).forEach(([n,s])=>{if(s.ok&&s.data&&Object.keys(s.data).length)out.push(r.type+'|'+r.ioc+'|'+n);}));return out;}
 function trSourcesRender(){
   const ready=SOURCES.filter(srcReady);
-  $('#tr-mode').innerHTML=`<b>In-browser engine</b> This page queries the sources itself, straight from your browser. `+
+  if(DEMO)$('#tr-mode').innerHTML='<b>Demo mode</b> Answers are canned and no lookup leaves this page. Press <i>Load demo</i> for the sample indicators.';
+  else $('#tr-mode').innerHTML=`<b>In-browser engine</b> This page queries the sources itself, straight from your browser. `+
     `${ready.length} of ${SOURCES.length} sources ready. `+(relayOn()?'Relay: <code>'+esc(CFG.relay)+'</code> ('+esc(CFG.relayMode==='always'?'every call':'when a source blocks browsers')+'). ':'')+
     `Keys live in this browser only (<a href="#keys" data-jump="keys">API keys</a>).`;
   $('#tr-sources').innerHTML=SOURCES.map(s=>{
@@ -4007,7 +4051,7 @@ async function trStix(rows=TR.results,opencti=false){
   }
   return JSON.stringify({type:'bundle',id:'bundle--'+uuid4(),objects:objs},null,2)+'\n';
 }
-/* ---- OpenCTI bundle: observables, indicators, TLP, authors and a Report (the CLI adds AS, country, DNS and malware links) ---- */
+/* ---- OpenCTI bundle (port of opencti_export.py): observables, indicators, TLP, authors, a Report, and the AS, country, DNS and malware links the sources returned ---- */
 const SCO_NS='00abedb4-aa42-466c-9c01-fed23315a9b7';
 const OC_TLP={CLEAR:['613f2e26-407d-48c7-9eca-b8e91df99dc9','white'],GREEN:['34098fce-860f-48ae-8e50-ebd3cc5e41da','green'],
   AMBER:['f88d31f6-486f-44da-b317-01333bde0b82','amber'],RED:['5e57c739-391a-4eb3-b6be-7d15ca92d5ed','red']};
@@ -4046,6 +4090,34 @@ const OC_SDO={
   vulnerability:n=>({type:'vulnerability',name:n.toUpperCase(),external_references:[{source_name:'cve',external_id:n.toUpperCase()}]}),
   sector:n=>({type:'identity',name:n,identity_class:'class'}),org:n=>({type:'identity',name:n,identity_class:'organization'}),
   country:n=>({type:'location',name:n,country:n,x_opencti_location_type:'Country'})};
+const OC_COUNTRY=Object.fromEntries("AD Andorra|AE United Arab Emirates|AF Afghanistan|AG Antigua and Barbuda|AL Albania|AM Armenia|AO Angola|AR Argentina|AT Austria|AU Australia|AZ Azerbaijan|BA Bosnia and Herzegovina|BB Barbados|BD Bangladesh|BE Belgium|BF Burkina Faso|BG Bulgaria|BH Bahrain|BI Burundi|BJ Benin|BN Brunei Darussalam|BO Bolivia|BR Brazil|BS Bahamas|BT Bhutan|BW Botswana|BY Belarus|BZ Belize|CA Canada|CD Democratic Republic of the Congo|CF Central African Republic|CG Republic of the Congo|CH Switzerland|CI Cote d'Ivoire|CL Chile|CM Cameroon|CN China|CO Colombia|CR Costa Rica|CU Cuba|CV Cabo Verde|CY Cyprus|CZ Czechia|DE Germany|DJ Djibouti|DK Denmark|DM Dominica|DO Dominican Republic|DZ Algeria|EC Ecuador|EE Estonia|EG Egypt|ER Eritrea|ES Spain|ET Ethiopia|FI Finland|FJ Fiji|FR France|GA Gabon|GB United Kingdom|GD Grenada|GE Georgia|GH Ghana|GM Gambia|GN Guinea|GQ Equatorial Guinea|GR Greece|GT Guatemala|GW Guinea-Bissau|GY Guyana|HK Hong Kong|HN Honduras|HR Croatia|HT Haiti|HU Hungary|ID Indonesia|IE Ireland|IL Israel|IN India|IQ Iraq|IR Iran|IS Iceland|IT Italy|JM Jamaica|JO Jordan|JP Japan|KE Kenya|KG Kyrgyzstan|KH Cambodia|KI Kiribati|KM Comoros|KN Saint Kitts and Nevis|KP North Korea|KR South Korea|KW Kuwait|KZ Kazakhstan|LA Laos|LB Lebanon|LC Saint Lucia|LI Liechtenstein|LK Sri Lanka|LR Liberia|LS Lesotho|LT Lithuania|LU Luxembourg|LV Latvia|LY Libya|MA Morocco|MC Monaco|MD Moldova|ME Montenegro|MG Madagascar|MK North Macedonia|ML Mali|MM Myanmar|MN Mongolia|MO Macao|MR Mauritania|MT Malta|MU Mauritius|MV Maldives|MW Malawi|MX Mexico|MY Malaysia|MZ Mozambique|NA Namibia|NE Niger|NG Nigeria|NI Nicaragua|NL Netherlands|NO Norway|NP Nepal|NZ New Zealand|OM Oman|PA Panama|PE Peru|PG Papua New Guinea|PH Philippines|PK Pakistan|PL Poland|PS Palestine|PT Portugal|PY Paraguay|QA Qatar|RO Romania|RS Serbia|RU Russian Federation|RW Rwanda|SA Saudi Arabia|SC Seychelles|SD Sudan|SE Sweden|SG Singapore|SI Slovenia|SK Slovakia|SL Sierra Leone|SN Senegal|SO Somalia|SR Suriname|SS South Sudan|SV El Salvador|SY Syria|SZ Eswatini|TD Chad|TG Togo|TH Thailand|TJ Tajikistan|TL Timor-Leste|TM Turkmenistan|TN Tunisia|TO Tonga|TR Turkey|TT Trinidad and Tobago|TW Taiwan|TZ Tanzania|UA Ukraine|UG Uganda|US United States|UY Uruguay|UZ Uzbekistan|VA Holy See|VC Saint Vincent and the Grenadines|VE Venezuela|VN Vietnam|VU Vanuatu|WS Samoa|YE Yemen|ZA South Africa|ZM Zambia|ZW Zimbabwe".split('|').map(x=>[x.slice(0,2),x.slice(3)]));
+/* what the sources returned, in one place. Evidence read back from Markdown holds text where a list was, so accept both. */
+function ocEnrichment(f){
+  const src=n=>(f.sources||{})[n]||{},dat=n=>src(n).ok===false?{}:src(n).data||{};
+  const list=v=>(Array.isArray(v)?v.map(x=>x&&typeof x==='object'?x['']:x):typeof v==='string'?v.split(/,\s*/):[])
+    .filter(x=>typeof x==='string'||typeof x==='number').map(x=>String(x).trim()).filter(x=>x&&!/^\(\+\d+ more\)$/.test(x));
+  const out={asn:null,country:null,malware:[],labels:[],refs:[],resolves:[]},ip=f.type==='ipv4'||f.type==='ipv6';
+  const asn=dat('asn'),vt=dat('virustotal'),ab=dat('abuseipdb'),tf=dat('threatfox'),uh=dat('urlhaus');
+  if(ip){
+    const n=asn.asn||vt.asn;if(/^\d{1,10}$/.test(String(n)))out.asn=[+n,String(asn.holder||vt.as_owner||'').slice(0,120)];
+    for(const c of [ab.country,vt.country,asn.country]){
+      const s=String(c||'').trim(),code=((/\(([a-z]{2})\)$/i.exec(s)||[])[1]||s).toUpperCase();   /* "Netherlands (NL)" or "NL" */
+      if(Object.hasOwn(OC_COUNTRY,code)){out.country=code;break;}
+    }
+  }
+  const uq=a=>[...new Set(a)];
+  out.malware=uq([...list(tf.malware),...(uh.signature?[String(uh.signature).trim()]:[]),...list(uh.families)]).filter(m=>m&&m.toLowerCase()!=='unknown family').slice(0,5);
+  const lab=x=>x.trim().toLowerCase().replace(/[^a-z0-9._:+-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+  out.labels=uq([...list(tf.tags),...list(tf.threat_types),...list(uh.tags),...(typeof uh.threat==='string'?[uh.threat]:[])].map(lab)).filter(Boolean).slice(0,10);
+  for(const [n,u] of [['ThreatFox',tf.reference||tf.ioc_page],['URLhaus',uh.reference]])if(typeof u==='string'&&u.startsWith('https://'))out.refs.push({source_name:n,url:u});
+  if(src('virustotal').found&&f.type!=='url')out.refs.push({source_name:'VirusTotal',url:'https://www.virustotal.com/gui/'+(ip?'ip-address':f.type==='domain'?'domain':'file')+'/'+f.ioc});
+  for(const x of list(dat('pdns').examples).slice(0,10)){
+    const c=tiClassify(x);if(!c||c.original!==c.value&&c.type==='url')continue;
+    if(f.type==='domain'&&(c.type==='ipv4'||c.type==='ipv6'))out.resolves.push([c.type,c.value]);
+    else if(ip&&c.type==='domain'&&!c.value.includes('_'))out.resolves.push(['domain',c.value]);
+  }
+  return out;
+}
 function ocCanon(v){
   if(Array.isArray(v))return '['+v.map(ocCanon).join(',')+']';
   if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+ocCanon(v[k])).join(',')+'}';
@@ -4056,14 +4128,19 @@ async function ocBundle(findings,o){
   const ts=now.toISOString().replace(/(\.\d{3})\d*Z$/,'$1Z');
   const id5=(k,key)=>uuid5(STIX_NS,k+'|'+key).then(u=>k+'--'+u);
   const sco=async(k,c)=>k+'--'+await uuid5(SCO_NS,ocCanon(c));
-  const objs=new Map(),add=ob=>{if(!objs.has(ob.id))objs.set(ob.id,ob);return ob.id;};
+  const objs=new Map(),add=ob=>{
+    const have=objs.get(ob.id);
+    if(!have)objs.set(ob.id,ob);
+    else for(const k of ['labels','x_opencti_labels'])if(ob[k])have[k]=[...new Set([...(have[k]||[]),...ob[k]])].sort();   /* seen twice: keep the first, merge labels */
+    return ob.id;};
+  const related=o.related!==false;
   const author=add({type:'identity',spec_version:'2.1',id:await id5('identity','intelscope'),created:ts,modified:ts,name:'IntelScope',identity_class:'system',description:'IntelScope '+APP_VERSION});
   const marks=new Map(),mark=async lvl=>{
     if(!marks.has(lvl)){const name='TLP:'+lvl,x={x_opencti_definition_type:'TLP',x_opencti_definition:name};
       marks.set(lvl,OC_TLP[lvl]?{type:'marking-definition',spec_version:'2.1',id:'marking-definition--'+OC_TLP[lvl][0],created:'2017-01-20T00:00:00.000Z',definition_type:'tlp',name,definition:{tlp:OC_TLP[lvl][1]},...x}
         :{type:'marking-definition',spec_version:'2.1',id:await id5('marking-definition',name),created:'2017-01-20T00:00:00.000Z',definition_type:'statement',name,definition:{statement:name},...x});}
     return [marks.get(lvl).id];};
-  const rel=async(kind,s,t,m)=>add({type:'relationship',spec_version:'2.1',id:await id5('relationship',kind+'|'+s+'|'+t),created_by_ref:author,created:ts,modified:ts,relationship_type:kind,source_ref:s,target_ref:t,object_marking_refs:m});
+  const rel=async(kind,s,t,m,note)=>add({type:'relationship',spec_version:'2.1',id:await id5('relationship',kind+'|'+s+'|'+t),created_by_ref:author,created:ts,modified:ts,relationship_type:kind,source_ref:s,target_ref:t,object_marking_refs:m,...(note?{description:note}:{})});
   const refs=[],meta=o.meta||{},indIds=new Map();
   for(const orig of findings){
     const f={...orig};for(const k of Object.keys(meta))if(meta[k]&&!f[k])f[k]=meta[k];
@@ -4073,12 +4150,14 @@ async function ocBundle(findings,o){
     if(!OC_ORDER.includes(lvl))throw new Error('unknown TLP '+lvl);
     const m=await mark(lvl);let who=author;
     if(f.source)who=add({type:'identity',spec_version:'2.1',id:await id5('identity','source|'+f.source),created:ts,modified:ts,name:String(f.source).slice(0,200),identity_class:'organization'});
-    const labels=[verdict?'intelscope:'+verdict:'intelscope:tracked'];
+    const info=ocEnrichment(f);
+    const labels=[...new Set([verdict?'intelscope:'+verdict:'intelscope:tracked',...info.labels])];
     const hk=OC_HASH[f.type];
     const ob=hk?{type:'file',id:await sco('file',{hashes:{[hk]:f.ioc}}),hashes:{[hk]:f.ioc}}:{type:OC_SCO[f.type],id:await sco(OC_SCO[f.type],{value:f.ioc}),value:f.ioc};
     Object.assign(ob,{spec_version:'2.1',object_marking_refs:m,x_opencti_created_by_ref:who,x_opencti_labels:labels});
     const sc=Number.isInteger(f.score)?f.score:null;if(sc!==null)ob.x_opencti_score=sc;
     const oid=add(ob);refs.push(oid);
+    const act=verdict==='malicious'||verdict==='suspicious'||!verdict;
     if((verdict==='malicious'||verdict==='suspicious'||!verdict)&&!f.observable_only){
       const pat=stixPattern(f);
       const desc=[f.context,(f.reasons||[]).join('; ')].filter(Boolean).join(' | ').slice(0,2000);
@@ -4088,7 +4167,28 @@ async function ocBundle(findings,o){
         x_opencti_main_observable_type:OC_TYPES[f.type],extensions:ocExtensions(f,false)};
       if(OC_CONF[f.confidence])ind.confidence=OC_CONF[f.confidence];
       if(sc!==null)ind.x_opencti_score=sc;
+      if(info.refs.length)ind.external_references=info.refs;
       const iid=add(ind);refs.push(iid);indIds.set(f.ioc,iid);await rel('based-on',iid,oid,m);
+      if(related)for(const n of info.malware){
+        const mid=add({type:'malware',spec_version:'2.1',id:await id5('malware',n.toLowerCase()),created_by_ref:who,created:ts,modified:ts,name:n.slice(0,120),is_family:true,object_marking_refs:m});
+        refs.push(mid);await rel('indicates',iid,mid,m);
+      }
+    }
+    if(related){
+      if(info.asn){
+        const [number,holder]=info.asn;
+        const aid=add({type:'autonomous-system',spec_version:'2.1',id:await sco('autonomous-system',{number}),number,object_marking_refs:m,...(holder?{name:holder}:{})});
+        refs.push(aid);await rel('belongs-to',oid,aid,m);
+      }
+      if(info.country){
+        const lid=add({type:'location',spec_version:'2.1',id:await id5('location','country|'+info.country),created_by_ref:who,created:ts,modified:ts,
+          name:OC_COUNTRY[info.country],country:info.country,x_opencti_location_type:'Country'});
+        refs.push(lid);await rel('located-at',oid,lid,m);
+      }
+      if(act)for(const [kind,v] of info.resolves){
+        const rid=add({type:OC_SCO[kind],id:await sco(OC_SCO[kind],{value:v}),value:v,spec_version:'2.1',object_marking_refs:m,x_opencti_created_by_ref:who});
+        refs.push(rid);await rel('resolves-to',f.type==='domain'?oid:rid,f.type==='domain'?rid:oid,m,'from passive DNS');
+      }
     }
   }
   /* objects and relationships you add yourself (kept in the browser, or passed in by a caller) */
@@ -4108,6 +4208,15 @@ async function ocBundle(findings,o){
       oid=add(ob);refs.push(oid);return oid;
     }
     if(!OC_SDO[kind])throw new Error('unknown object kind '+kind);
+    /* a source may already have named this malware or country: use that object, at the stricter of both labels */
+    const low=String(value).trim().toLowerCase(),cc=Object.keys(OC_COUNTRY).find(c=>OC_COUNTRY[c].toLowerCase()===low||c.toLowerCase()===low);
+    const same=objs.get(kind==='malware'?await id5('malware',low):kind==='country'&&cc?await id5('location','country|'+cc):'');
+    if(same){
+      const now2=[...marks].find(([,x])=>x.id===(same.object_marking_refs||[])[0]),want=level(rec.tlp||dflt);
+      if(same.object_marking_refs&&(!now2||OC_ORDER.indexOf(want)>OC_ORDER.indexOf(now2[0])))same.object_marking_refs=m;
+      if(rec.description&&!same.description)same.description=String(rec.description).slice(0,2000);
+      return same.id;
+    }
     const sdo=OC_SDO[kind](String(value).trim());
     Object.assign(sdo,{spec_version:'2.1',id:await id5(sdo.type,kind+'|'+String(value).trim().toLowerCase()),created_by_ref:author,created:ts,modified:ts,object_marking_refs:m});
     if(rec.description)sdo.description=String(rec.description).slice(0,2000);
@@ -4138,7 +4247,128 @@ async function ocBundle(findings,o){
   const list=[...objs.values()].sort((a,b)=>rank(a)-rank(b)||(a.type<b.type?-1:a.type>b.type?1:0)||(a.id<b.id?-1:a.id>b.id?1:0));
   return JSON.stringify({type:'bundle',id:await id5('bundle',[...objs.keys()].sort().join('|')),objects:list},null,2)+'\n';
 }
-function ocFromEntries(rows){return rows.map(e=>({ioc:e.ioc,type:e.type,verdict:(e.verdict==='malicious'||e.verdict==='suspicious')?e.verdict:'',score:e.score,reasons:[],tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date,observable_only:!!e.obs}));}
+function ocFromEntries(rows){return rows.map(e=>({ioc:e.ioc,type:e.type,verdict:(e.verdict==='malicious'||e.verdict==='suspicious')?e.verdict:'',score:e.score,reasons:[],tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date,observable_only:!!e.obs,
+  sources:Object.fromEntries(((e.evidence||{}).sources||[]).map(s=>[s.n,{ok:s.ok,found:s.found,data:s.data||{}}]))}));}
+/* ---- HTML report and Markdown table (ports of to_html and to_markdown in export.py) ---- */
+const REPORT_HTML=`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntelScope report · $generated</title>
+<style>
+  :root {
+    --ivory: $ivory; --mineral: $mineral; --isabella: $isabella;
+    --greenblue: $greenblue; --benzol: $benzol; --lavender: $lavender;
+    --ink: $ink; --paper: $paper;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+  header { background: var(--greenblue); color: var(--ivory); padding: 36px 48px 28px; }
+  header h1 { margin: 0; font-size: 30px; letter-spacing: .5px; }
+  header h1 span { color: var(--lavender); font-weight: 400; }
+  header p { margin: 6px 0 0; color: #e6f2f1; }
+  .stripe { display: flex; height: 8px; }
+  .stripe i { flex: 1; }
+  main { max-width: 1240px; margin: 0 auto; padding: 32px 48px 56px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px;
+           margin-bottom: 30px; }
+  .tile { background: #fff; border: 1px solid #e3dccb; border-top: 6px solid var(--c);
+          border-radius: 10px; padding: 14px 18px; }
+  .tile b { display: block; font-size: 30px; line-height: 1.1; }
+  .tile span { display: flex; align-items: center; gap: 7px; white-space: nowrap;
+               text-transform: uppercase; font-size: 12px; letter-spacing: 1px; color: #5b6766; }
+  .tile .tf { color: var(--ink); }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff;
+          border: 1px solid #e3dccb; border-radius: 10px; overflow: hidden; }
+  th { background: var(--ivory); text-align: left; font-size: 12px; text-transform: uppercase;
+       letter-spacing: 1px; padding: 11px 14px; }
+  td { padding: 12px 14px; border-top: 1px solid #efe8d8; vertical-align: top; }
+  tr:hover td { background: #fdfaf3; }
+  code { font: 13px/1.4 ui-monospace, "Cascadia Code", Consolas, monospace; word-break: break-all; }
+  .orig { color: #6e7b79; font-size: 12px; margin-top: 2px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+          padding: 3px 11px 3px 9px; border-radius: 999px;
+          font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+          background: var(--c); color: var(--ink); }
+  .g { display: inline-grid; place-items: center; min-width: 15px; height: 15px; line-height: 1;
+       letter-spacing: 0; }
+  .tf { width: 15px; height: 15px; fill: currentColor; display: block; }
+  .score { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+  .bar { flex: 1; height: 8px; background: #eee7d7; border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--c); }
+  ul.src { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  ul.src li { margin: 1px 0; }
+  ul.src b { color: var(--greenblue); font-weight: 600; }
+  ul.src .err { color: #8a7a55; font-style: italic; }
+  .type { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #5b6766; }
+  footer { color: #6e7b79; font-size: 12px; margin-top: 26px; display: flex;
+           justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .swatches i { display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+                vertical-align: -2px; margin-left: 3px; }
+  @media (max-width: 800px) { .tiles { grid-template-columns: repeat(2, 1fr); }
+                              header, main { padding-left: 18px; padding-right: 18px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>IntelScope <span>enrichment report</span></h1>
+  <p>$count indicators · generated $generated</p>
+</header>
+<div class="stripe"><i style="background:var(--ivory)"></i><i style="background:var(--mineral)"></i><i style="background:var(--isabella)"></i><i style="background:var(--greenblue)"></i><i style="background:var(--benzol)"></i><i style="background:var(--lavender)"></i></div>
+<main>
+  <section class="tiles">$tiles</section>
+  <table>
+    <thead><tr><th>Verdict</th><th>Score</th><th>Indicator</th><th>Type</th><th>Evidence</th></tr></thead>
+    <tbody>
+$rows
+    </tbody>
+  </table>
+  <footer>
+    <span>IntelScope v$version · verdicts are decision support, not ground truth. Verify before blocking.</span>
+    <span class="swatches">Palette: Sanzo Wada #11 · #12 · #15
+      <i style="background:var(--ivory)"></i><i style="background:var(--mineral)"></i><i style="background:var(--isabella)"></i><i style="background:var(--greenblue)"></i><i style="background:var(--benzol)"></i><i style="background:var(--lavender)"></i></span>
+  </footer>
+</main>
+</body>
+</html>
+`;
+const REPORT_COLOURS={ivory:'#ebd3a2',mineral:'#a2b0ad',isabella:'#c5a56e',greenblue:'#099197',benzol:'#00978d',lavender:'#b5b1d8',ink:'#1f2a2b',paper:'#fbf7ee'};
+const REPORT_VAR={malicious:'var(--isabella)',suspicious:'var(--ivory)',low:'var(--lavender)',benign:'var(--benzol)',unknown:'var(--mineral)'};
+const trOrder=rows=>rows.slice().sort((a,b)=>(VRANK[b.verdict]-VRANK[a.verdict])||(b.score-a.score));
+function trHtml(rows,tlp){
+  const n={};rows.forEach(r=>n[r.verdict]=(n[r.verdict]||0)+1);
+  const tiles=VERDICTS.map(v=>`<div class="tile" style="--c:${REPORT_VAR[v]}"><b>${n[v]||0}</b><span><span class="g">${VGLYPH[v]}</span>${v}</span></div>`).join('');
+  const body=trOrder(rows).map(r=>{
+    const ev=[],score=+r.score||0;
+    if(r.allowlisted)ev.push(`<li><b>Allowlist</b> ${esc((r.reasons||[])[0]||'')}</li>`);
+    Object.entries(r.sources||{}).forEach(([k,s])=>ev.push(s.ok?`<li><b>${esc(srcLabel(k))}</b> ${esc(s.summary||'')}${s.cached?" <span class='orig'>(cached)</span>":''}</li>`
+      :`<li><b>${esc(srcLabel(k))}</b> <span class='err'>${esc(s.error||'error')}</span></li>`));
+    (r.reasons||[]).filter(x=>x.startsWith('conflict:')).forEach(x=>ev.push(`<li class='err'>${esc(x)}</li>`));
+    return `      <tr style="--c:${REPORT_VAR[r.verdict]}"><td><span class="pill"><span class="g">${VGLYPH[r.verdict]}</span>${esc(r.verdict)}</span></td>`+
+      `<td><div class="score"><div class="bar"><i style="width:${score}%"></i></div><b>${score}</b></div></td>`+
+      `<td><code>${esc(r.ioc)}</code>${r.original&&r.original!==r.ioc?`<div class="orig">submitted as <code>${esc(r.original)}</code></div>`:''}</td>`+
+      `<td class="type">${esc(r.type)}</td><td><ul class="src">${ev.join('')||'<li>no data</li>'}</ul></td></tr>`;
+  }).join('\n');
+  const v={...REPORT_COLOURS,generated:new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',count:rows.length,tiles,rows:body,version:APP_VERSION};
+  const page=REPORT_HTML.replace(/\$(\w+)/g,(m,k)=>Object.hasOwn(v,k)?v[k]:m);
+  if(!tlp)return page;
+  const mark=`<p style="margin:0;padding:6px 48px;background:#000;color:${{CLEAR:'#fff',GREEN:'#33ff00',RED:'#ff2b2b'}[tlp]||'#ffc000'};font-weight:700;text-align:right">TLP:${esc(tlp)}</p>\n`;
+  return page.replace('<header>',()=>mark+'<header>').replace('</body>',()=>mark+'</body>');
+}
+function trMarkdown(rows,tlp){
+  const cell=t=>String(t).split(/\s+/).filter(Boolean).join(' ').replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/</g,'&lt;').replace(/>/g,'&gt;')||'-';
+  const L=['# IntelScope triage','',...(tlp?['> **TLP:'+tlp+'**','>']:[]),
+    '> '+plural(rows.length,'indicator')+', '+new Date().toISOString().slice(0,10)+', IntelScope '+APP_VERSION+'. Indicators are defanged.','',
+    '| Verdict | Score | Indicator | Type | Evidence |','|---|---|---|---|---|'];
+  trOrder(rows).forEach(r=>{
+    let ev=Object.entries(r.sources||{}).filter(([,s])=>s.ok&&s.found&&s.summary).map(([k,s])=>srcLabel(k)+': '+s.summary).join('; ');
+    if(r.allowlisted||!ev)ev=(r.reasons||[]).join('; ');
+    L.push(`| ${r.verdict} | ${r.score} | \`${tkDefang(r.ioc).replace(/`/g,'%60')}\` | ${r.type} | ${cell(ev)} |`);
+  });
+  return L.join('\n')+'\n';
+}
 function csvCell(v){
   v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;
   return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
@@ -4302,7 +4532,7 @@ function tkEvRow(e){
   if(!items.length)(ev.reasons||[]).slice(0,3).forEach(x=>items.push(`<li>${esc(x)}</li>`));
   (ev.reasons||[]).filter(x=>String(x).startsWith('conflict:')).forEach(x=>items.push(`<li class="err">${esc(x)}</li>`));
   const when=String(ev.checked||'').replace('T',' ').replace(/:\d\dZ$|Z$/,' UTC');
-  return `<tr class="evrow" data-id="${e.id}"><td colspan="8"><div class="evhead mut"><span>Evidence from triage${when?', checked '+esc(when):''}${ev.verdict?' · verdict '+esc(ev.verdict)+(ev.score!=null?' ('+(+ev.score)+')':''):''}</span>
+  return `<tr class="evrow" data-id="${+e.id}"><td colspan="8"><div class="evhead mut"><span>Evidence from triage${when?', checked '+esc(when):''}${ev.verdict?' · verdict '+esc(ev.verdict)+(ev.score!=null?' ('+(+ev.score)+')':''):''}</span>
     <button class="btn sm" data-act="evdel" title="Delete the stored evidence of this row, keep the row">${TK.armed==='ev'+e.id?'Sure?':'Remove evidence'}</button></div><ul class="ev">${items.join('')}</ul></td></tr>`;
 }
 function tkRender(){
@@ -4312,14 +4542,14 @@ function tkRender(){
   const eb=$('#tk-evall');eb.disabled=!withEv.length;
   eb.textContent=withEv.length&&withEv.every(e=>TK.open.has(e.id))?'Collapse all evidence':'Expand all evidence';
   $('#tk-table').querySelector('tbody').innerHTML=rows.map(e=>{
-    if(TK.editing===e.id)return `<tr data-id="${e.id}"><td style="color:var(--paper)">${esc(e.ioc)}</td><td class="mut">${esc(e.type)}<select class="t ed-as" aria-label="Create in OpenCTI as"><option value="ind"${e.obs?'':' selected'}>Indicator</option><option value="obs"${e.obs?' selected':''}>Observable only</option></select></td>
+    if(TK.editing===e.id)return `<tr data-id="${+e.id}"><td style="color:var(--paper)">${esc(e.ioc)}</td><td class="mut">${esc(e.type)}<select class="t ed-as" aria-label="Create in OpenCTI as"><option value="ind"${e.obs?'':' selected'}>Indicator</option><option value="obs"${e.obs?' selected':''}>Observable only</option></select></td>
       <td>${tlpSelect('ed-tlp',e.tlp)}</td><td>${confSelect('ed-conf',e.confidence||'medium')}</td><td><input class="t ed-source" maxlength="200" value="${esc(e.source)}"></td>
       <td><input class="t ed-date" type="date" value="${esc(e.date)}"></td><td><input class="t ed-context" maxlength="2000" value="${esc(e.context)}"></td>
       <td style="white-space:nowrap"><button class="btn sm p" data-act="save">Save</button> <button class="btn sm" data-act="cancel">Cancel</button></td></tr>`;
     const verdict=(e.verdict?`<div class="mut" style="font-size:10.5px">triage: ${esc(e.verdict)}${e.score!=null?' ('+(+e.score)+')':''}</div>`:'')+(e.obs?'<div class="mut" style="font-size:10.5px">OpenCTI: observable only</div>':'');
     const open=!!e.evidence&&TK.open.has(e.id);
     const tg=e.evidence?`<button class="evtg" data-act="ev" aria-expanded="${open}">${open?'&#9662;':'&#9656;'} Evidence: ${esc(tkEvSummary(e.evidence))}</button>`:'';
-    return `<tr data-id="${e.id}"${open?' class="evopen"':''}><td style="color:var(--paper)">${esc(e.ioc)}${verdict}${tg}</td>
+    return `<tr data-id="${+e.id}"${open?' class="evopen"':''}><td style="color:var(--paper)">${esc(e.ioc)}${verdict}${tg}</td>
       <td class="mut" style="text-transform:uppercase;letter-spacing:.1em;font-size:10px;white-space:nowrap">${esc(e.type)}</td><td>${tlpBadge(e.tlp)}</td><td>${confBadge(e.confidence)}</td>
       <td>${esc(e.source)||'<span class="mut">-</span>'}</td><td style="white-space:nowrap">${esc(e.date)}</td>
       <td class="ctx">${esc(e.context)||'<span class="mut">-</span>'}</td>
@@ -4456,11 +4686,11 @@ function ocEnd(x){return `<span class="mut" style="font-size:10px;text-transform
 function ocRender(){
   if(!$('#oc-rtable'))return;
   const d=ocDoc();
-  $('#oc-rtable').querySelector('tbody').innerHTML=d.rels.map(r=>`<tr data-id="${r.id}"><td>${ocEnd(r.s)}</td><td style="white-space:nowrap">${esc(r.type.replace(/-/g,' '))}</td><td>${ocEnd(r.t)}</td>
+  $('#oc-rtable').querySelector('tbody').innerHTML=d.rels.map(r=>`<tr data-id="${+r.id}"><td>${ocEnd(r.s)}</td><td style="white-space:nowrap">${esc(r.type.replace(/-/g,' '))}</td><td>${ocEnd(r.t)}</td>
     <td>${tlpBadge(r.tlp)}</td><td>${confBadge(r.confidence)}</td><td class="ctx">${esc(r.description)||'<span class="mut">-</span>'}</td>
     <td style="white-space:nowrap"><button class="btn sm" data-act="redit">Edit</button> <button class="btn sm" data-act="rdel">${OCS.armed==='r'+r.id?'Sure?':'Delete'}</button></td></tr>`).join('')
     ||'<tr><td colspan="7" class="mut">No relationships yet.</td></tr>';
-  $('#oc-etable').querySelector('tbody').innerHTML=d.entities.map(e=>`<tr data-id="${e.id}"><td style="color:var(--paper)">${esc(e.name)}</td><td class="mut">${esc(OC_KIND[e.kind]||e.kind)}</td>
+  $('#oc-etable').querySelector('tbody').innerHTML=d.entities.map(e=>`<tr data-id="${+e.id}"><td style="color:var(--paper)">${esc(e.name)}</td><td class="mut">${esc(OC_KIND[e.kind]||e.kind)}</td>
     <td>${tlpBadge(e.tlp)}</td><td class="ctx">${esc(e.description)||'<span class="mut">-</span>'}</td>
     <td style="white-space:nowrap"><button class="btn sm" data-act="eedit">Edit</button> <button class="btn sm" data-act="edel">${OCS.armed==='e'+e.id?'Sure?':'Delete'}</button></td></tr>`).join('')
     ||'<tr><td colspan="5" class="mut">No objects added by hand. Objects named in a relationship are created in the bundle without a row here.</td></tr>';
@@ -4717,12 +4947,75 @@ function ksWire(){
     }else if(ev.target.id==='cf-restore'){
       const f=ev.target.files[0];ev.target.value='';if(!f)return;
       try{
-        const j=JSON.parse(await f.text());if(!j||j.tool!=='intelscope-web'||typeof j.data!=='object')throw 0;
-        Object.entries(j.data).forEach(([k,v])=>{if(k.startsWith(STORE_PREFIX)&&!k.startsWith(STORE_PREFIX+'c.'))localStorage.setItem(k,v);});
+        const j=JSON.parse(await f.text());if(!j||j.tool!=='intelscope-web'||!j.data||typeof j.data!=='object')throw 0;
+        const {data,about}=cleanBackup(j.data);
+        if(!confirm('Restore this backup? It replaces what this page has stored for:\n\n'+about.join('\n')))return;
+        Object.entries(data).forEach(([k,v])=>localStorage.setItem(STORE_PREFIX+k,JSON.stringify(v)));
         toast('Backup restored, reloading');setTimeout(()=>location.reload(),600);
       }catch(e){toast('That is not an IntelScope backup');}
     }
   });
+}
+/* A backup is a file someone may have edited or sent you: keep only what this page itself would have written. */
+function cleanTracker(d){
+  const doc={next_id:1,entries:[]},ids=new Set();
+  for(const e of Array.isArray(d.entries)?d.entries:[]){
+    if(!e||typeof e.ioc!=='string')continue;
+    const n=doc.entries.length;
+    try{
+      const ev=e.evidence&&Array.isArray(e.evidence.sources)?Object.assign({},e.evidence,{sources:e.evidence.sources.filter(s=>s&&typeof s==='object'&&typeof s.n==='string'),
+        reasons:Array.isArray(e.evidence.reasons)?e.evidence.reasons.map(String):[],score:e.evidence.score==null?null:+e.evidence.score||0}):null;
+      tkAddOne(doc,e.ioc,{tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date,obs:!!e.obs,
+        verdict:VERDICTS.includes(e.verdict)?e.verdict:'',score:Number.isFinite(e.score)?e.score:null,evidence:ev});
+    }catch(x){continue;}
+    if(doc.entries.length===n)continue;
+    const row=doc.entries[n];
+    if(Number.isInteger(e.id)&&e.id>0&&!ids.has(e.id))row.id=e.id;
+    while(ids.has(row.id))row.id++;
+    ids.add(row.id);doc.next_id=Math.max(doc.next_id,row.id+1);
+    for(const k of ['added','updated'])if(/^[\dTZ:.-]{10,30}$/.test(e[k]||''))row[k]=e[k];
+  }
+  return doc;
+}
+function cleanOc(d){
+  const out={next:1,entities:[],rels:[]},txt=(v,n)=>cleanText(v,n,'text'),conf=v=>OC_CONF[v]?v:'medium';
+  const end=x=>{if(!x||!Object.hasOwn(OC_KIND,x.kind)||!x.value)throw 0;return {kind:x.kind,value:txt(x.value,200)};};
+  for(const e of Array.isArray(d.entities)?d.entities:[])try{
+    if(!Object.hasOwn(OC_KIND,e.kind)||!e.name)continue;
+    out.entities.push({id:out.next++,kind:e.kind,name:txt(e.name,200),tlp:normTlp(e.tlp),description:txt(e.description,2000)});
+  }catch(x){}
+  for(const r of Array.isArray(d.rels)?d.rels:[])try{
+    const s=end(r.s),t=end(r.t);if(!ocTypes(s.kind,t.kind).includes(r.type))continue;
+    out.rels.push({id:out.next++,type:r.type,s,t,tlp:normTlp(r.tlp),confidence:conf(r.confidence),start:r.start?normDate(r.start):'',description:txt(r.description,2000)});
+  }catch(x){}
+  return out;
+}
+function cleanBackup(raw){
+  const data={},about=[],named=[];
+  for(const [full,text] of Object.entries(raw)){
+    if(!full.startsWith(STORE_PREFIX)||typeof text!=='string')continue;
+    const k=full.slice(STORE_PREFIX.length);let v;try{v=JSON.parse(text);}catch(e){continue;}
+    if(v===null||v===undefined)continue;
+    if(k==='tracker'){data[k]=cleanTracker(v);about.push(plural(data[k].entries.length,'tracked indicator'));}
+    else if(k==='oc'){data[k]=cleanOc(v);const n=data[k].entities.length+data[k].rels.length;about.push(n+(n===1?' OpenCTI object or relationship':' OpenCTI objects and relationships'));}
+    else if(k==='case'){data[k]=Array.isArray(v)?cleanCase(v):[];about.push(data[k].length+(data[k].length===1?' case entry':' case entries'));}
+    else if(k==='caseref')data[k]=String(v).slice(0,200);
+    else if(k==='cfg'&&typeof v==='object'){
+      data[k]=Object.fromEntries(Object.entries(v).filter(([n,x])=>n==='tkEvidence'?x==='0'||x==='1':Object.hasOwn(CFG_DEFAULTS,n)&&typeof x===typeof CFG_DEFAULTS[n]));
+      if(!['off','fallback','always'].includes(data[k].relayMode))delete data[k].relayMode;
+      about.push('settings');
+      if(data[k].relay)about.push('RELAY: keys and indicators will be sent through '+data[k].relay+'. Continue only if that is your own relay.');
+    }
+    else if(k.startsWith('keys.')&&Object.hasOwn(SRC,k.slice(5))&&typeof v==='object'){
+      data[k]=Object.fromEntries(Object.entries(v).filter(([,x])=>typeof x==='string'));
+      named.push(srcLabel(k.slice(5))+(data[k].url?' ('+data[k].url+')':''));
+    }
+    else if(k.startsWith('src.')&&Object.hasOwn(SRC,k.slice(4)))data[k]={enabled:v.enabled!==false};
+    else if(k==='asndrop'&&typeof v.text==='string'&&Number.isFinite(v.t))data[k]={t:v.t,text:v.text,via:String(v.via||'')};
+  }
+  if(named.length)about.push('API keys: '+named.join(', '));
+  if(!Object.keys(data).length)throw 0;
+  return {data,about};
 }
 async function cfgAction(act,card){
   const say=(t,cls)=>{const m=card&&$('.kmsg',card);if(m){m.textContent=t;m.className='kmsg'+(cls?' '+cls:'');}};
@@ -4766,6 +5059,7 @@ function ocConnection(){
   }catch(e){return null;}
 }
 async function ocQuery(conn,query,variables){
+  if(DEMO)throw Error('Demo mode makes no connections.');
   let response;
   try{
     response=await fetch(conn.base+'/graphql',{method:'POST',credentials:'omit',redirect:'error',
@@ -4921,8 +5215,9 @@ function trWire(){
     try{
       const j=JSON.parse(await f.text());
       const list=Array.isArray(j)?j:j.results;
-      if(!Array.isArray(list)||!list.every(x=>x&&x.ioc&&x.verdict&&x.type))throw 0;
-      TR.results=list.map(x=>({...x,score:+x.score||0,reasons:x.reasons||[],sources:x.sources||{}}));TR.filter=null;trRender();
+      if(!Array.isArray(list)||!list.every(x=>x&&typeof x.ioc==='string'&&VERDICTS.includes(x.verdict)&&OC_TYPES[x.type]))throw 0;
+      TR.results=list.map(x=>({...x,score:+x.score||0,reasons:Array.isArray(x.reasons)?x.reasons.map(String):[],
+        sources:Object.fromEntries(Object.entries(x.sources||{}).filter(([,s])=>s&&typeof s==='object'))}));TR.filter=null;trRender();
       toast(list.length+' results imported');
     }catch(err){toast('That is not IntelScope JSON');}
     e.target.value='';
@@ -4931,6 +5226,8 @@ function trWire(){
     if(!TR.results.length)return toast('Nothing to export');
     dl('intelscope-'+Date.now()+'.json',JSON.stringify({tool:'IntelScope',version:APP_VERSION,generated:new Date().toISOString(),count:TR.results.length,results:TR.results},null,2)+'\n','application/json');
   });
+  $('#tr-html').addEventListener('click',()=>{if(!TR.results.length)return toast('Nothing to export');dl('intelscope-'+Date.now()+'.html',trHtml(TR.results,$('#ts-tlp').value),'text/html');});
+  $('#tr-md').addEventListener('click',()=>{if(!TR.results.length)return toast('Nothing to export');dl('intelscope-'+Date.now()+'.md',trMarkdown(TR.results,$('#ts-tlp').value),'text/markdown');});
   $('#tr-csv').addEventListener('click',()=>{if(!TR.results.length)return toast('Nothing to export');dl('intelscope-'+Date.now()+'.csv',trCsv(),'text/csv');});
   $('#tr-stix').addEventListener('click',async()=>{
     if(!TR.results.length)return toast('Nothing to export');
@@ -4938,7 +5235,7 @@ function trWire(){
   });
   $('#tr-oc').addEventListener('click',async()=>{
     if(!TR.results.length)return toast('Nothing to export');
-    try{dl('intelscope-'+Date.now()+'.opencti.json',await ocBundle(TR.results,{tlp:$('#ts-tlp').value,meta:{source:$('#ts-source').value,context:$('#ts-context').value,date:$('#ts-date').value,confidence:$('#ts-conf').value}}),'application/json');}
+    try{dl('intelscope-'+Date.now()+'.opencti.json',await ocBundle(TR.results,{tlp:$('#ts-tlp').value,reportName:$('#ts-report').value.trim(),meta:{source:$('#ts-source').value,context:$('#ts-context').value,date:$('#ts-date').value,confidence:$('#ts-conf').value}}),'application/json');}
     catch(e){toast(e.message);}
   });
   $('#tr-defang').addEventListener('click',()=>{

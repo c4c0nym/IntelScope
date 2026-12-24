@@ -28,7 +28,26 @@ into the case file, or out as STIX 2.1, CSV or JSON.
 
 ## The dashboard
 
-After cloning the repo, this is all it takes to get the web interface running (Python 3.10 or newer):
+### Without Python
+
+The dashboard is one file and needs nothing installed:
+
+1. Open [`dashboard.html`](dashboard.html) on GitHub, choose **Download raw file**, and open the download in
+   Chrome, Edge or Firefox. To update, download it again: your data stays in the browser.
+2. Open **API keys** and paste the keys you have. Shodan InternetDB, RDAP, passive DNS, urlscan, GreyNoise and
+   the ASN check need none.
+3. VirusTotal, AbuseIPDB and Censys normally refuse calls from web pages. To use them, set up the small relay
+   described under **API keys**: a free Cloudflare Worker you create in the browser. Without it, the *open* links
+   in the evidence take you to the same record on their site.
+4. To move to another laptop, use **Download backup** and **Restore backup** under **API keys**. The file holds
+   your keys in plain text.
+
+Lookups, scoring, the tracker and every export (HTML report, Markdown, JSON, CSV, STIX 2.1 and the full OpenCTI
+bundle) work this way. Only the command line itself, for pipelines and scripts, needs Python.
+
+### With Python
+
+After cloning the repo, this serves the same page (Python 3.10 or newer):
 
 ```bash
 git clone https://github.com/c4c0nym/IntelScope.git
@@ -49,18 +68,18 @@ The server listens on `127.0.0.1` only. Without `--open`, copy the `http://127.0
 prints into your browser.
 
 ```bash
-intelscope serve --open        # live lookups with your API keys
-intelscope serve --demo        # same UI on canned data, no keys, no network
+intelscope serve --open        # the same page as opening dashboard.html, on http://127.0.0.1:8765
+intelscope serve --demo        # canned answers only: the page makes no lookups at all
 ```
 
-Or just open `dashboard.html` (in the repo root) in a browser. Without the server it still
-parses, filters and exports indicators and runs every offline tool; it only lacks live
-lookups. You can also load the output of `intelscope --format json` with **Import CLI JSON**.
+Served or opened as a file, the dashboard does its own lookups from the browser and keeps its own keys, tracker
+and case file there. It does not share them with the command line. Load the output of
+`intelscope --format json` with **Import JSON**, and exchange tracker rows as Markdown.
 
 | View | What it does |
 |---|---|
 | **Domain map** & **Pivot engine** | Classify any artifact (TOX ID, onion, email, IP, hash, wallet, username, coordinates) and build the lookups that accept that type |
-| **IOC triage** | Defang-aware paste box, verdict filter, score, per-source evidence, **Pivot** and **Track** per row, export to JSON / CSV / STIX 2.1, log to case |
+| **IOC triage** | Defang-aware paste box, verdict filter, score, per-source evidence, **Pivot** and **Track** per row, export to HTML / Markdown / JSON / CSV / STIX 2.1 / OpenCTI, log to case |
 | **IOC tracker** | Keep indicators with TLP, context, source and date; search, edit, export as Markdown ([details](#ioc-tracker)) |
 | **API keys** | Enter, test and save the keys for every source without touching a file ([details](#api-keys)) |
 | **Search, Usernames, Email, Images, Geo, Network, Darkweb** | Collection tools and a curated library of resources |
@@ -148,16 +167,18 @@ go next: a SIEM, a TIP, a ticket or a stakeholder.
   allowlisted by default. Bring your own allowlist for corporate ranges.
 - **Defang-aware input.** Handles `hxxps://evil[.]com`, `1.2.3[.]4`, `evil(.)com`,
   `[dot]`, inline comments, mixed separators and duplicates. A path without a scheme
-  (`evil[.]com/login`) is read as an `http://` URL. The relay Worker needs its `TOKEN` secret set.
+  (`evil[.]com/login`) is read as an `http://` URL. Lookalike and other
+  international domains (`аpple.com` with a Cyrillic а) become the `xn--` name the sources use. The relay Worker needs its `TOKEN` secret set.
 - **Quota-friendly.** Per-source rate limiting tuned to free tiers, and an on-disk cache
   (24 h TTL by default) so re-running a list costs nothing. Failed lookups are never cached.
 - **Fault-tolerant.** Auth errors, rate limits, timeouts and malformed responses are
   reported per source and never crash the run.
 - **Exports:** a rich terminal table, JSON, CSV, a **STIX 2.1** bundle, an **OpenCTI bundle**
   (observables, indicators and relationships), a self-contained **HTML report** and **Markdown**.
-- **A dashboard on top.** `intelscope serve` opens the OSINT desk with the engine behind it.
+- **A dashboard that stands alone.** One HTML file with its own lookups, tracker and exports. No install needed.
 - **Automation-ready.** It reads from stdin and writes to stdout, and `--fail-on malicious`
-  sets a non-zero exit code for pipelines and SOAR playbooks.
+  sets a non-zero exit code for pipelines and SOAR playbooks: 1 when an indicator reaches the verdict,
+  3 when one could not be checked by any source, so an outage never looks like "all clear".
 - **Offline demo.** `intelscope --demo` runs end to end on synthetic data with no keys.
 
 ## Quick start
@@ -260,10 +281,10 @@ intelscope track export -o iocs.md                               # all rows, def
 intelscope track export --max-tlp GREEN -o shareable.md          # leave out AMBER and RED
 ```
 
-In the dashboard, **IOC tracker** adds, searches, edits and exports the same rows, and the
-triage view has an **Add to IOC list** form for everything on screen. The file
-is `%LOCALAPPDATA%\intelscope\tracker.json` (or `$INTELSCOPE_TRACKER`), and the dashboard and
-the command line share it.
+In the dashboard, **IOC tracker** adds, searches, edits and exports rows of the same form, and the
+triage view has an **Add to IOC list** form for everything on screen. The dashboard keeps its rows in
+the browser; the command line keeps its own in `%LOCALAPPDATA%\intelscope\tracker.json` (or
+`$INTELSCOPE_TRACKER`). Move rows between them with the Markdown export and import.
 
 The Markdown export is a table (`IOC | Type | TLP | Confidence | Source | Date | Context`), newest first,
 with the highest TLP of its rows stated at the top. Indicators are defanged unless you ask
@@ -299,7 +320,7 @@ intelscope -f iocs.txt --min-verdict suspicious
 # Add your own bad ASNs (e.g. bulletproof hosters from past cases) to the ASN check
 intelscope -f iocs.txt --asn-blocklist examples/asn-blocklist.txt
 
-# The dashboard, with live lookups
+# The dashboard
 intelscope serve --open
 ```
 
@@ -422,8 +443,7 @@ from enrichment.
 
 Ids are deterministic, so importing the same bundle again updates instead of duplicating. A relationship is
 only created from a value a source actually returned; `--no-related` leaves out everything but observables and
-indicators. The dashboard bundle has the observables, indicators, TLP, authors and Report; the AS, country,
-DNS and malware links need the command line. Written against the public STIX 2.1 and OpenCTI import format,
+indicators. The dashboard and the command line build the same bundle. Written against the public STIX 2.1 and OpenCTI import format,
 **not yet run against a live platform**: import a small bundle first and check the TLP and author mapping.
 
 ## How it works
@@ -461,8 +481,9 @@ limit and weight, implement `_lookup()`, then register it in `providers/__init__
   neutralised, and STIX patterns are escaped.
 - IntelScope never connects to the indicator itself. An explicit OpenCTI investigation action can write to your platform.
 - `intelscope serve` listens on `127.0.0.1` only, rejects requests with a foreign `Host`
-  header (DNS rebinding) and needs a per-run token that only the page it serves can read, so
-  another website in your browser cannot spend your API quota. Keys never reach the browser.
+  header (DNS rebinding) and its API needs a per-run token, so another website in your browser cannot use it.
+- The dashboard keeps its keys in the browser, as plain text when you choose **Save in this browser**. Use
+  **This tab only** on a shared laptop. Restore only backups you made yourself: a backup can also set the relay.
 - Looking up an indicator in a third-party service can tip off an adversary or leak
   sensitive context (for example, an internal hostname). Know your OPSEC requirements before
   submitting indicators from an active incident.
@@ -475,14 +496,14 @@ pytest          # all provider calls are mocked, no network needed
 ruff check .
 ```
 
-The dashboard has a browser smoke test (Playwright + Chromium, no real network calls):
+The dashboard has browser tests, also as a plain file without the server (Playwright + Chromium, no real network calls):
 
 ```bash
 pip install -e ".[dev,e2e]" && python -m playwright install chromium
 pytest -m e2e
 ```
 
-CI runs lint and tests on Python 3.10–3.12 for every push, and the dashboard smoke test in a separate job.
+CI runs lint and tests on Python 3.10–3.12 for every push, and the browser tests in a separate job.
 
 ## Roadmap
 
