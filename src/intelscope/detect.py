@@ -41,6 +41,8 @@ _JUNK_TOKEN = re.compile(r"^(?:[\W_]+|\d{1,3}[.)])$")
 _LEADING = "([{<\"'"
 _TRAILING = ")]}>\"',;!?"
 _INLINE_COMMENT = re.compile(r"\s#")
+# "[2001:db8::1]:443", after the leading bracket may already have been trimmed off.
+_BRACKET_PORT = re.compile(r"^\[?([0-9a-fA-F.]*:[0-9a-fA-F.]*:[0-9a-fA-F:.]*)\]:(\d{1,5})$")
 
 
 def refang(value: str) -> str:
@@ -66,11 +68,49 @@ def _trim(value: str) -> str:
 
 def _drop_port(value: str) -> str:
     """198.51.100.23:443 and evil.test:8080 name a host; IPv6 (several colons) is left alone."""
+    bracketed = _BRACKET_PORT.match(value)
+    if bracketed and 0 < int(bracketed[2]) < 65536:
+        return bracketed[1]
     if value.count(":") == 1 and not _SCHEME_RE.match(value):
         host, _, port = value.partition(":")
         if port.isdigit() and 0 < int(port) < 65536:
             return host
     return value
+
+
+def _is_domain(host: str) -> bool:
+    return bool(_DOMAIN_RE.match(host)) and host.rsplit(".", 1)[1] not in _NOT_TLDS
+
+
+def _is_ip(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _schemeless_url(value: str) -> str | None:
+    """"evil.test/path" as reports write it -> "http://evil.test/path". CIDR ranges are not URLs."""
+    host, slash, path = value.partition("/")
+    if not slash:
+        return None
+    host = _drop_port(host)
+    if _is_ip(host):
+        if ":" in host or _is_ip(path) or (path.isdigit() and int(path) <= 32):
+            return None
+    elif not _is_domain(host.lower().rstrip(".")):
+        return None
+    return "http://" + value
+
+
+def _url(value: str, original: str) -> IOC | None:
+    try:
+        parts = urlsplit(value)
+        usable = parts.scheme.lower() in ("http", "https") and bool(parts.hostname)
+    except ValueError:  # "http://[abc]/": one bad value must not abort the whole list
+        return None
+    return IOC(value, IOCType.URL, original) if usable else None
 
 
 def classify(raw: str) -> IOC | None:
@@ -81,10 +121,7 @@ def classify(raw: str) -> IOC | None:
         return None
 
     if _SCHEME_RE.match(value):
-        parts = urlsplit(value)
-        if parts.scheme.lower() in ("http", "https") and parts.hostname:
-            return IOC(value, IOCType.URL, original)
-        return None
+        return _url(value, original)
 
     try:
         ip = ipaddress.ip_address(value.strip("[]"))
@@ -98,9 +135,10 @@ def classify(raw: str) -> IOC | None:
         return IOC(value.lower(), _HASH_TYPES[len(value)], original)
 
     host = value.lower().rstrip(".")
-    if _DOMAIN_RE.match(host) and host.rsplit(".", 1)[1] not in _NOT_TLDS:
+    if _is_domain(host):
         return IOC(host, IOCType.DOMAIN, original)
-    return None
+    url = _schemeless_url(value)
+    return _url(url, original) if url else None
 
 
 def parse_iocs(lines: Iterable[str]) -> tuple[list[IOC], list[str]]:

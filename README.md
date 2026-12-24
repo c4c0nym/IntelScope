@@ -147,7 +147,8 @@ go next: a SIEM, a TIP, a ticket or a stakeholder.
   publish (`storage.googleapis.com`, `drive.google.com`, `sharepoint.com` ...) are never
   allowlisted by default. Bring your own allowlist for corporate ranges.
 - **Defang-aware input.** Handles `hxxps://evil[.]com`, `1.2.3[.]4`, `evil(.)com`,
-  `[dot]`, inline comments, mixed separators and duplicates.
+  `[dot]`, inline comments, mixed separators and duplicates. A path without a scheme
+  (`evil[.]com/login`) is read as an `http://` URL. The relay Worker needs its `TOKEN` secret set.
 - **Quota-friendly.** Per-source rate limiting tuned to free tiers, and an on-disk cache
   (24 h TTL by default) so re-running a list costs nothing. Failed lookups are never cached.
 - **Fault-tolerant.** Auth errors, rate limits, timeouts and malformed responses are

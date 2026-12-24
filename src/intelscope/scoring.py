@@ -41,11 +41,14 @@ def assess(
         return 0, Verdict.BENIGN, [f"allowlisted: {allowlist_reason}"]
 
     ok = [r for r in results if r.ok]
+    # Sources that failed are named, so a partial check never reads as a complete one.
+    failed = [f"not checked: {r.provider} ({r.error})" for r in results if not r.ok and r.error]
     if not ok:
         errors = [f"{r.provider}: {r.error}" for r in results if r.error]
         return 0, Verdict.UNKNOWN, errors or ["no source could be queried"]
     if not any(r.found for r in ok):
-        return 0, Verdict.UNKNOWN, ["no source has a record of this indicator"]
+        who = "no source that answered" if failed else "no source"
+        return 0, Verdict.UNKNOWN, [f"{who} has a record of this indicator", *failed]
 
     signals = sorted(
         ((r.score * weights.get(r.provider, 1.0), r) for r in ok if r.score),
@@ -61,7 +64,7 @@ def assess(
     if benign_votes:
         benign_reasons = [f"{r.provider}: {r.summary}" for r in benign_votes]
         if top < CORROBORATION_AT:
-            return 0, Verdict.BENIGN, benign_reasons + reasons
+            return 0, Verdict.BENIGN, benign_reasons + reasons + failed
         names = ", ".join(r.provider for r in benign_votes)
         score -= CONFLICT_PENALTY
         reasons.append(f"conflict: {names} report this as benign")
@@ -69,4 +72,4 @@ def assess(
     score = int(round(max(0.0, min(100.0, score))))
     if not signals:
         reasons = ["seen by sources, but none flag it as malicious"]
-    return score, verdict_for(score), reasons
+    return score, verdict_for(score), reasons + failed
