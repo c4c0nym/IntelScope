@@ -114,6 +114,8 @@ downloadable STIX file can include evidence that the direct write omits.
 - **Where keys are kept:** "Save in this browser" writes to `localStorage` under `keys.<source>`
   (dashboard.html). "This tab only" writes to `sessionStorage` (dashboard.html). The
   page warns that saved keys are plain text in the browser profile (dashboard.html).
+- **Triage in progress:** the pasted text and the results are kept in `sessionStorage`, so they survive a reload and
+  go when the tab closes. **Clear** and **Forget everything** remove them. They are not part of a backup.
 - **Where keys go:** only to their own source, or to a relay URL the user configures
   (dashboard.html). The bundled relay code is a Cloudflare Worker that refuses every request without its `TOKEN`; the user deploys it
   (dashboard.html). Keys and indicators pass through that Worker, so it must be

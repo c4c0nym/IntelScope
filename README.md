@@ -128,6 +128,13 @@ and hash it finds, with the sentence around it, and sends nothing until you choo
 - Words that only look like a domain, such as `System.Diagnostics`, are left out and named under the list.
 - CVEs, mail addresses and IP ranges are listed separately. Triage does not look them up; you can log them to the case.
 
+### Triage survives a reload
+
+The pasted text, the ticks in the report list and the results come back when the page reloads. A run that was stopped
+or cut off keeps its answers and shows **Continue run**, which only does the lookups that are missing or failed. This
+is kept for the tab only: closing the tab or pressing **Clear** removes it. If a very large run does not fit, the
+evidence details are dropped first and the page says so.
+
 ### Seen before
 
 Triage results and the report list show when an indicator is already in your IOC tracker: TLP, date, source, context

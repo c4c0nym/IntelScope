@@ -627,6 +627,7 @@ code{font-family:var(--mono);color:var(--ivory)}
         <textarea class="t" id="tr-in" style="min-height:150px" spellcheck="false" placeholder="198.51.100[.]23&#10;hxxp://update-check[.]cdn-delivery[.]test/payload/inv_2291.exe&#10;44d88612fea8a8f36de82e1278abb02f"></textarea>
         <div class="row">
           <button class="btn p" id="tr-go">Run triage</button>
+          <button class="btn p" id="tr-resume" title="Do the lookups that are still open, and keep the answers already here" hidden>Continue run</button>
           <button class="btn" id="tr-report" title="Find the indicators in pasted text and review them before anything is looked up">Find in report</button>
           <button class="btn" id="oc-manual" title="Prepare the pasted values as malicious indicators without running lookups">OpenCTI from paste</button>
           <button class="btn" id="tr-demo">Load demo</button>
@@ -4033,7 +4034,8 @@ function defangText(t){
 }
 
 /* ---------------- running a triage ---------------- */
-const TR={results:[],filter:null,running:false,open:new Set()};
+const TR={results:[],filter:null,running:false,open:new Set(),from:'run',at:0,slim:0,unfinished:null,job:null};
+function trSet(results,from){Object.assign(TR,{results,filter:null,from,at:Date.now(),slim:0,unfinished:null});}
 const RUN={cancel:false};
 function srcLabel(n){return (SRC[n]||{}).label||n;}
 const trLabel=srcLabel;
@@ -4051,7 +4053,7 @@ function rowOut(row){
   const res=Object.values(row.res);
   const [score,verdict,reasons]=assess(res,row.allow);
   let rs=reasons;
-  if(!row.allow&&!res.length)rs=[SOURCES.some(srcReady)?'no ready source looks up this type':'no source is ready: add keys or enable sources under API keys'];
+  if(!row.allow&&!res.length)rs=[row.todo?'not checked yet':SOURCES.some(srcReady)?'no ready source looks up this type':'no source is ready: add keys or enable sources under API keys'];
   return {ioc:row.ioc.value,type:row.ioc.type,original:row.ioc.original,verdict:row.allow||res.length?verdict:'unknown',score,
     allowlisted:!!row.allow,reasons:rs,checked:row.checked,
     sources:Object.fromEntries(res.sort((x,y)=>srcIdx(x.provider)-srcIdx(y.provider)).map(r=>[r.provider,r]))};
@@ -4068,49 +4070,118 @@ async function runLookup(t){
   cachePut(cn,t.row.ioc,r);
   return r;
 }
-async function trRun(list){   /* list: indicators picked in the report review */
+async function trRun(list,prev){   /* list: indicators picked in the report review. prev: answers of an unfinished run, by type|value */
   if(TR.running){RUN.cancel=true;$('#tr-go').textContent='Stopping...';return;}
   const text=$('#tr-in').value;if(!list&&!text.trim())return toast('Paste indicators first');
   const {iocs,rejected}=list?{iocs:list,rejected:[]}:tiParse(text);
   if(!list&&rejected.length>=8&&rejected.length>iocs.length&&rpOpen('This reads like a report: check the list first'))return;
-  $('#rp-card').hidden=true;
+  if(!prev)$('#rp-card').hidden=true;
   if(!iocs.length)return toast('No valid indicators found');
   if(DEMO){
     const canned=new Map(TR_DEMO.map(r=>[r.type+'|'+r.ioc,r]));
-    TR.results=iocs.map(i=>{const c=canned.get(i.type+'|'+i.value);
+    trSet(iocs.map(i=>{const c=canned.get(i.type+'|'+i.value);
       return c?Object.assign(JSON.parse(JSON.stringify(c)),{original:i.original}):{ioc:i.value,type:i.type,original:i.original,verdict:'unknown',score:0,allowlisted:false,
-        reasons:['demo mode: only the sample indicators have an answer'],sources:{}};});
-    TR.filter=null;trRender();$('#tr-prog').textContent='Demo mode: canned answers, nothing was looked up.';return;
+        reasons:['demo mode: only the sample indicators have an answer'],sources:{}};}),'demo');
+    trRender();$('#tr-prog').textContent='Demo mode: canned answers, nothing was looked up.';return;
   }
   const p=plan(iocs);
   ASNCACHE=null;
-  TR.results=p.rows.map(rowOut);TR.filter=null;trRender();
+  if(prev){   /* keep what was answered, ask again where a source failed or was not reached */
+    p.rows.forEach(row=>{const r=prev.get(row.ioc.type+'|'+row.ioc.value);if(!r)return;
+      Object.entries(r.sources).forEach(([n,s])=>{if(s.ok&&SRC[n])row.res[n]=s;});row.was=r.checked;});
+    p.tasks=p.tasks.filter(t=>!t.row.res[t.src.name]);
+    p.tasks.forEach(t=>{t.row.was=null;});
+    p.rows.forEach(row=>{if(row.was)row.checked=row.was;});
+  }
+  p.tasks.forEach(t=>{t.row.todo=true;});
+  const filter=prev?TR.filter:null;
+  trSet(p.rows.map(rowOut),'run');TR.filter=filter;
   const btn=$('#tr-go'),prog=$('#tr-prog');
   if(!p.tasks.length){
-    prog.textContent=(rejected.length?'Skipped, not an indicator: '+rejected.slice(0,8).join(', ')+'. ':'')+(p.ready.length?'Nothing to look up after the allowlist.':'No source is ready. Open API keys to add a key, or turn on the keyless sources.');
+    if(prev&&!p.ready.length)TR.unfinished={done:0,total:0};
+    trRender();
+    prog.textContent=(rejected.length?'Skipped, not an indicator: '+rejected.slice(0,8).join(', ')+'. ':'')+(p.ready.length?(prev?'Nothing left to look up.':'Nothing to look up after the allowlist.'):'No source is ready. Open API keys to add a key, or turn on the keyless sources.');
     return;
   }
   TR.running=true;RUN.cancel=false;RUN.waiting='';btn.textContent='Stop';btn.classList.remove('p');
-  let done=0;const total=p.tasks.length;
+  let done=0;const total=p.tasks.length,job=TR.job={};
+  const show=()=>{TR.results=p.rows.map(rowOut);TR.unfinished=done<total?{done,total}:null;trRender();};
+  show();
   const tick=()=>{prog.textContent='Lookup '+done+' of '+total+(RUN.waiting?' · waiting for '+RUN.waiting:'')+'. Free API tiers are rate limited, so long lists take a while.';};
   const timer=setInterval(tick,500);tick();
-  let pending=false;const rerender=()=>{if(pending)return;pending=true;setTimeout(()=>{pending=false;TR.results=p.rows.map(rowOut);trRender();},250);};
+  let pending=false;const rerender=()=>{if(pending)return;pending=true;setTimeout(()=>{pending=false;if(TR.job===job)show();},250);};
   const bySrc={};p.tasks.forEach(t=>(bySrc[t.src.name]=bySrc[t.src.name]||[]).push(t));
   await Promise.all(Object.values(bySrc).map(async list=>{
     /* two at a time per source, the limiter keeps the pace */
     const q=list.slice();
-    const worker=async()=>{while(q.length&&!RUN.cancel){const t=q.shift();try{t.row.res[t.src.name]=await runLookup(t);}catch(e){if(e.kind!=='cancel')t.row.res[t.src.name]=Object.assign({provider:t.src.name},ERR(e.message));}done++;rerender();}};
+    const worker=async()=>{while(q.length&&!RUN.cancel){const t=q.shift();try{t.row.res[t.src.name]=await runLookup(t);}catch(e){if(e.kind==='cancel')break;t.row.res[t.src.name]=Object.assign({provider:t.src.name},ERR(e.message));}done++;rerender();}};
     await Promise.all([worker(),worker()]);
   }));
   clearInterval(timer);
-  TR.running=false;
-  TR.results=p.rows.map(rowOut);trRender();trSourcesRender();
+  TR.running=false;TR.job=null;
+  show();trSourcesRender();
   btn.textContent='Run triage';btn.classList.add('p');
   const blocked=[...BLOCKED].filter(n=>!VIA_RELAY.has(n)).map(srcLabel);
-  prog.innerHTML=esc((RUN.cancel?'Stopped after '+done+' of '+total+' lookups. ':done+' lookups done. ')+
+  prog.innerHTML=esc((done<total?'Stopped after '+done+' of '+total+' lookups. Continue run does the rest. ':done+' lookups done. ')+
     (rejected.length?'Skipped, not an indicator: '+rejected.slice(0,8).join(', ')+(rejected.length>8?' ...':'')+'. ':''))+
     (blocked.length?'<span class="warn">'+esc(blocked.join(', '))+' refused to answer a web page.</span> Use the <i>open</i> links in the evidence, or set up a relay under <a href="#keys" data-jump="keys">API keys</a>.':'');
   toast(iocs.length+' checked'+(rejected.length?', '+rejected.length+' skipped':''));
+}
+
+/* ---------------- keep the triage view through a reload ----------------
+   Session storage: it belongs to this tab, goes when the tab closes, and never takes room from the tracker. */
+let keepT=0;
+function trKeep(){if(!keepT)keepT=setTimeout(trKeepNow,TR.running?2000:300);}
+function trKeepNow(){
+  clearTimeout(keepT);keepT=0;
+  if(TR.forget)return;
+  const text=$('#tr-in').value;
+  if(!text&&!TR.results.length){stDel('triage','session');return;}
+  const k={demo:DEMO,text,at:TR.at,from:TR.from,filter:TR.filter,unfinished:TR.unfinished,slim:TR.slim,results:TR.results,
+    rp:$('#rp-card').hidden?null:RP.items.filter(f=>f.on).map(f=>f.ioc.type+'|'+f.ioc.value)};
+  if(stSet('triage',k,'session'))return;
+  /* too big for the browser: first without the evidence details, then the text alone */
+  const slim=TR.results.map(r=>({...r,sources:Object.fromEntries(Object.entries(r.sources||{}).map(([n,s])=>[n,{...s,data:{}}]))}));
+  if(stSet('triage',{...k,slim:1,results:slim},'session'))return;
+  if(!stSet('triage',{...k,slim:2,results:[],unfinished:null},'session'))stDel('triage','session');
+}
+function trClean(list){   /* results from a file or from storage: known types and verdicts only */
+  if(!Array.isArray(list)||!list.every(x=>x&&typeof x.ioc==='string'&&VERDICTS.includes(x.verdict)&&OC_TYPES[x.type]))throw 0;
+  return list.map(x=>({...x,score:+x.score||0,reasons:Array.isArray(x.reasons)?x.reasons.map(String):[],
+    sources:Object.fromEntries(Object.entries(x.sources||{}).filter(([,s])=>s&&typeof s==='object'))}));
+}
+function trRestore(){
+  /* the pace of the last minute counts too, or a reload would run into the free tier limits */
+  Object.entries(stGet('pace',{},'session')||{}).forEach(([n,t])=>{if(LIMITS.has(n)&&Array.isArray(t))LIMITS.get(n).t=t.filter(x=>Number.isFinite(x)&&x<=Date.now());});
+  const k=stGet('triage',null,'session');if(!k)return;
+  try{
+    if(k.demo!==DEMO||typeof k.text!=='string')throw 0;   /* canned answers never turn up in a real session */
+    const u=k.unfinished;
+    Object.assign(TR,{results:trClean(k.results),filter:VERDICTS.includes(k.filter)?k.filter:null,from:String(k.from),at:+k.at||0,slim:+k.slim||0,
+      unfinished:u?{done:+u.done||0,total:+u.total||0}:null});
+  }catch(e){stDel('triage','session');return;}
+  $('#tr-in').value=k.text;
+  if(Array.isArray(k.rp)&&k.text.trim()){
+    Object.assign(RP,rpScan(k.text));RP.items.forEach(f=>{f.on=k.rp.includes(f.ioc.type+'|'+f.ioc.value);});
+    rpRender();$('#rp-card').hidden=false;
+  }
+  const again=CFG.useCache?'Run triage again, cached answers cost no quota.':'Run triage again to get them back.';
+  $('#tr-prog').textContent=TR.slim===2?'The results were too big to keep through the reload, your text is still here. '+again
+    :!TR.results.length?''
+    :(TR.from==='demo'?'Demo data':TR.from==='import'?'Imported results':'Results from '+when(TR.at))+', kept through the reload until you close this tab. '+
+      (TR.unfinished?(TR.unfinished.total?TR.unfinished.done+' of '+TR.unfinished.total+' lookups were done. ':'')+'Continue run does the rest. ':'')+
+      (TR.slim===1?'The evidence details were too big to keep. '+(TR.unfinished?'':again):'');
+}
+function trKeepWire(){
+  $('#tr-in').addEventListener('input',trKeep);
+  $('#tr-resume').addEventListener('click',()=>{
+    if(TR.running)return;
+    trRun(TR.results.map(r=>({value:r.ioc,type:r.type,original:r.original||r.ioc})),new Map(TR.slim?[]:TR.results.map(r=>[r.type+'|'+r.ioc,r])));
+  });
+  window.addEventListener('pagehide',()=>{
+    if(TR.forget)return;
+    trKeepNow();stSet('pace',Object.fromEntries([...LIMITS].map(([n,l])=>[n,l.t])),'session');
+  });
 }
 function trShown(){
   return TR.results.filter(r=>!TR.filter||r.verdict===TR.filter).sort((a,b)=>(VRANK[b.verdict]-VRANK[a.verdict])||(b.score-a.score));
@@ -4138,6 +4209,8 @@ function trRender(){
   }).join('')||'<tr><td colspan="6" class="mut">Nothing to show yet. Paste indicators above, or load the demo.</td></tr>';
   $$('[data-pv]',$('#tr-table')).forEach(b=>b.addEventListener('click',()=>{$('#q').value=rows[+b.dataset.pv].ioc;classify();pivot();}));
   $$('[data-tk]',$('#tr-table')).forEach(b=>b.addEventListener('click',()=>trackSend([rows[+b.dataset.tk].ioc])));
+  $('#tr-resume').hidden=!TR.unfinished||TR.running;
+  trKeep();
   const seen=rows.filter(r=>seenFor(r.type,r.ioc).rows.length).length;
   $('#tr-seen').textContent=seen?seen+' of '+rows.length+' shown already in your tracker':'';
   const keys=trEvKeys(rows);$('#tr-evall').textContent=keys.length&&keys.every(k=>TR.open.has(k))?'Collapse all details':'Expand all details';
@@ -4205,8 +4278,8 @@ function rpOpen(msg){
   const text=$('#tr-in').value;if(!text.trim()){toast('Paste a report first');return false;}
   const r=rpScan(text);
   if(!r.items.length&&!Object.values(r.other).some(x=>x.length)){toast('No indicators found in this text');return false;}
-  Object.assign(RP,r);rpRender();
-  $('#rp-card').hidden=false;$('#rp-card').scrollIntoView({block:'start',behavior:'smooth'});$('#rp-title').focus({preventScroll:true});
+  Object.assign(RP,r);$('#rp-card').hidden=false;rpRender();
+  $('#rp-card').scrollIntoView({block:'start',behavior:'smooth'});$('#rp-title').focus({preventScroll:true});
   toast(msg||plural(r.items.length,'indicator')+' found');
   return true;
 }
@@ -4215,6 +4288,7 @@ function rpSync(){
   $('#rp-sum').textContent=plural(RP.items.length,'indicator')+' found, '+on+' ticked. Nothing has been sent anywhere yet. Rows with a remark start unticked.';
   all.checked=on>0&&on===RP.items.length;all.indeterminate=on>0&&on<RP.items.length;
   $('#rp-run').disabled=$('#rp-track').disabled=!on;
+  trKeep();
 }
 function rpRender(){
   $('#rp-table').querySelector('tbody').innerHTML=RP.items.map((f,n)=>`<tr class="${f.on?'':'off'}">
@@ -4233,7 +4307,7 @@ function rpRender(){
 function rpWire(){
   const ticked=()=>RP.items.filter(f=>f.on).map(f=>f.ioc);
   $('#tr-report').addEventListener('click',()=>rpOpen());
-  $('#rp-close').addEventListener('click',()=>{$('#rp-card').hidden=true;});
+  $('#rp-close').addEventListener('click',()=>{$('#rp-card').hidden=true;trKeep();});
   $('#rp-table').addEventListener('change',ev=>{
     const c=ev.target;if(c.type!=='checkbox')return;
     if(c.id==='rp-all'){RP.items.forEach(f=>{f.on=c.checked;});rpRender();return;}
@@ -5295,6 +5369,7 @@ async function cfgAction(act,card){
   if(act==='restore'){$('#cf-restore').click();return;}
   if(act==='wipe'){
     if(!confirm('Remove every key, setting, cached answer, tracked IOC and case entry this page stored in this browser?'))return;
+    TR.forget=true;
     stKeys('').forEach(k=>localStorage.removeItem(k));try{Object.keys(sessionStorage).filter(k=>k.startsWith(STORE_PREFIX)).forEach(k=>sessionStorage.removeItem(k));}catch(e){}
     toast('Forgotten, reloading');setTimeout(()=>location.reload(),600);
   }
@@ -5454,12 +5529,12 @@ function wireOpenCTI(){
 function trWire(){
   wireOpenCTI();
   $('#tr-go').addEventListener('click',()=>trRun());
-  rpWire();
+  rpWire();trKeepWire();
   evWireToggle($('#tr-table'),TR.open);
   $('#tr-evall').addEventListener('click',()=>{const k=trEvKeys(trShown());const all=k.every(x=>TR.open.has(x));k.forEach(x=>all?TR.open.delete(x):TR.open.add(x));trRender();});
-  $('#tr-clear').addEventListener('click',()=>{if(TR.running)return;$('#tr-in').value='';TR.results=[];TR.filter=null;$('#tr-prog').textContent='';$('#rp-card').hidden=true;trRender();});
+  $('#tr-clear').addEventListener('click',()=>{if(TR.running)return;$('#tr-in').value='';trSet([],'run');$('#tr-prog').textContent='';$('#rp-card').hidden=true;trRender();});
   $('#tr-demo').addEventListener('click',()=>{
-    TR.results=JSON.parse(JSON.stringify(TR_DEMO));TR.filter=null;
+    trSet(JSON.parse(JSON.stringify(TR_DEMO)),'demo');
     $('#tr-in').value=TR.results.map(r=>r.original||r.ioc).join('\n');trRender();
     toast('Demo data: canned answers on reserved ranges, nothing was looked up');
   });
@@ -5469,9 +5544,7 @@ function trWire(){
     try{
       const j=JSON.parse(await f.text());
       const list=Array.isArray(j)?j:j.results;
-      if(!Array.isArray(list)||!list.every(x=>x&&typeof x.ioc==='string'&&VERDICTS.includes(x.verdict)&&OC_TYPES[x.type]))throw 0;
-      TR.results=list.map(x=>({...x,score:+x.score||0,reasons:Array.isArray(x.reasons)?x.reasons.map(String):[],
-        sources:Object.fromEntries(Object.entries(x.sources||{}).filter(([,s])=>s&&typeof s==='object'))}));TR.filter=null;trRender();
+      trSet(trClean(list),'import');$('#tr-prog').textContent='';trRender();
       toast(list.length+' results imported');
     }catch(err){toast('That is not IntelScope JSON');}
     e.target.value='';
@@ -6258,7 +6331,7 @@ function init(){
   ['keys.','src.'].forEach(p=>{const L=STORE_PREFIX+p;const gone=k=>k.startsWith(L)&&!SRC[k.slice(L.length)];
     try{stKeys(p).filter(gone).forEach(k=>localStorage.removeItem(k));Object.keys(sessionStorage).filter(gone).forEach(k=>sessionStorage.removeItem(k));}catch(e){}});
   stKeys('c.').filter(k=>!k.startsWith(STORE_PREFIX+CACHE_PFX)).forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
-  trWire();tkWire();ksWire();tkLoad();ksLoad();trSourcesRender();trRender();caseLoad();
+  trWire();tkWire();ksWire();tkLoad();ksLoad();trRestore();trSourcesRender();trRender();caseLoad();
   ['#pivotout','#un-out','#em-links-out','#pivotvalidate'].forEach(s=>wireDerivedActions($(s)));
   $('#dk-recipe').innerHTML=DORKS.map((d,i)=>`<option value="${i}">${esc(d.n)}</option>`).join('');
   $('#dk-term').addEventListener('input',dorkSync);
