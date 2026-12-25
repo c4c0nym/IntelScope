@@ -79,7 +79,7 @@ and case file there. It does not share them with the command line. Load the outp
 | View | What it does |
 |---|---|
 | **Domain map** & **Pivot engine** | Classify any artifact (TOX ID, onion, email, IP, hash, wallet, username, coordinates) and build the lookups that accept that type |
-| **IOC triage** | Defang-aware paste box, verdict filter, score, per-source evidence, **Pivot** and **Track** per row, export to HTML / Markdown / JSON / CSV / STIX 2.1 / OpenCTI, log to case |
+| **IOC triage** | Defang-aware paste box, reads whole reports, shows what your tracker already knows, verdict filter, score, per-source evidence, **Pivot** and **Track** per row, export to HTML / Markdown / JSON / CSV / STIX 2.1 / OpenCTI, log to case |
 | **IOC tracker** | Keep indicators with TLP, context, source and date; search, edit, export as Markdown ([details](#ioc-tracker)) |
 | **API keys** | Enter, test and save the keys for every source without touching a file ([details](#api-keys)) |
 | **Search, Usernames, Email, Images, Geo, Network, Darkweb** | Collection tools and a curated library of resources |
@@ -115,6 +115,24 @@ dashed link (for example an email and the domain it is on, or a URL and its host
 Pivots, validators and parsers run locally. **Run triage** sends indicators from the browser
 to enabled, configured sources, directly or through your configured relay. Keep victim-specific
 artifacts out of those lookups. For known indicators you can skip lookups altogether.
+
+### Paste a whole report
+
+Paste the text of a report under **IOC triage** and press **Find in report**. IntelScope lists every IP, domain, URL
+and hash it finds, with the sentence around it, and sends nothing until you choose **Run triage on ticked** or
+**Add ticked to tracker**. If you press *Run triage* on running text, the same list opens first.
+
+- Defanged forms are read, also `evil [.] com`, `hxxps[://]`, `C2:198.51.100[.]23`, Markdown links and `code`.
+- Rows with a remark start unticked: allowlisted, possibly a file name (`run.sh`) or version number, only seen in a
+  mail address, or a live link in a report that defangs its other indicators (often a reference).
+- Words that only look like a domain, such as `System.Diagnostics`, are left out and named under the list.
+- CVEs, mail addresses and IP ranges are listed separately. Triage does not look them up; you can log them to the case.
+
+### Seen before
+
+Triage results and the report list show when an indicator is already in your IOC tracker: TLP, date, source, context
+and last verdict, and whether the verdict has changed. A URL also shows a tracked host, and a host its tracked URLs.
+These notes stay on screen. They are not part of the triage exports, since a row can have a stricter TLP.
 
 ### Add indicators to an OpenCTI investigation
 

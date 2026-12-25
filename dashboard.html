@@ -426,6 +426,22 @@ tr.evrow>td{background:rgba(0,0,0,.18);padding:8px 12px 10px}
 .src.ready{color:var(--text)}
 .src.ready::before{background:var(--benzol)}
 .src.nokey::before{background:var(--isabella)}
+/* report review, and what the tracker already knows */
+#rp-card{scroll-margin-top:100px}
+#rp-card[hidden]{display:none}
+#rp-title{outline:0}
+#rp-table td:nth-child(3){white-space:nowrap}
+#rp-card input[type=checkbox]{accent-color:var(--mint)}
+.rp-list{max-height:52vh;overflow:auto;margin:10px 0}
+#rp-table td:first-child{width:28px}
+#rp-table .ctxs{color:var(--muted);font-family:var(--body);font-size:12px;overflow-wrap:anywhere}
+#rp-table .ctxs b{color:var(--ivory);font-weight:600}
+#rp-table tr.off td{opacity:.72}
+.rp-why{color:var(--ivory);font-size:10.5px}
+.seen{margin-top:5px;padding:4px 0 4px 8px;border-left:2px solid var(--iris);font-size:10.5px;line-height:1.6;color:var(--muted)}
+.seen b{color:var(--iris);font-weight:600}
+.seen .chg{color:var(--ivory)}
+.seen .tlp{font-size:9px;padding:0 5px}
 /* tracker and keys */
 .tlp{display:inline-block;font:700 10px var(--mono);letter-spacing:.08em;padding:2px 7px;border-radius:3px;background:#000;border:1px solid currentColor;white-space:nowrap}
 .tlp[data-t="CLEAR"]{color:#fff}.tlp[data-t="GREEN"]{color:#33ff00}.tlp[data-t="AMBER"]{color:#ffc000}
@@ -607,10 +623,11 @@ code{font-family:var(--mono);color:var(--ivory)}
     <div class="grid g2">
       <div class="card">
         <h3><span class="dot"></span>Indicators</h3>
-        <p class="note">IPs, domains, URLs and file hashes, as many as you like. Separate them with spaces, tabs, commas, semicolons or new lines, in any mix. Defanged is fine, and so are ports, quotes and brackets around them; comments after <code>#</code> are ignored.</p>
+        <p class="note">IPs, domains, URLs and file hashes, as many as you like. Separate them with spaces, tabs, commas, semicolons or new lines, in any mix. Defanged is fine, and so are ports, quotes and brackets around them; comments after <code>#</code>  are ignored. You can also paste a <b>whole report</b> and pick from what is found in it.</p>
         <textarea class="t" id="tr-in" style="min-height:150px" spellcheck="false" placeholder="198.51.100[.]23&#10;hxxp://update-check[.]cdn-delivery[.]test/payload/inv_2291.exe&#10;44d88612fea8a8f36de82e1278abb02f"></textarea>
         <div class="row">
           <button class="btn p" id="tr-go">Run triage</button>
+          <button class="btn" id="tr-report" title="Find the indicators in pasted text and review them before anything is looked up">Find in report</button>
           <button class="btn" id="oc-manual" title="Prepare the pasted values as malicious indicators without running lookups">OpenCTI from paste</button>
           <button class="btn" id="tr-demo">Load demo</button>
           <button class="btn" id="tr-import">Import JSON</button>
@@ -626,10 +643,29 @@ code{font-family:var(--mono);color:var(--ivory)}
       </div>
     </div>
 
+    <div class="card" id="rp-card" style="margin-top:12px" hidden>
+      <div class="row" style="justify-content:space-between;margin:0">
+        <h3 id="rp-title" tabindex="-1"><span class="dot"></span>Found in the report</h3>
+        <button class="btn sm" id="rp-close">Close</button>
+      </div>
+      <p class="note" id="rp-sum" aria-live="polite"></p>
+      <div class="rp-list">
+        <table class="tb" id="rp-table">
+          <thead><tr><th><input type="checkbox" id="rp-all" aria-label="Tick all indicators"></th><th>Indicator</th><th>Type</th><th>In the text</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button class="btn p" id="rp-run">Run triage on ticked</button>
+        <button class="btn" id="rp-track">Add ticked to tracker</button>
+      </div>
+      <div id="rp-other"></div>
+    </div>
+
     <div class="vbar" id="tr-filter" role="group" aria-label="Filter by verdict"></div>
 
     <div class="card" style="overflow-x:auto">
-      <div class="row" style="margin:0 0 8px;justify-content:flex-end"><button class="btn sm" id="tr-evall" title="Show or hide the details behind every evidence line">Expand all details</button></div>
+      <div class="row" style="margin:0 0 8px;justify-content:flex-end;align-items:center"><span class="mut" id="tr-seen" style="font-size:11px;margin-right:auto" title="Tracker details are shown here only. They are not part of any triage export."></span><button class="btn sm" id="tr-evall" title="Show or hide the details behind every evidence line">Expand all details</button></div>
       <table class="tb" id="tr-table">
         <thead><tr><th>Verdict</th><th>Score</th><th>Indicator</th><th>Type</th><th>Evidence</th><th></th></tr></thead>
         <tbody></tbody>
@@ -941,7 +977,7 @@ code{font-family:var(--mono);color:var(--ivory)}
     <div class="grid g2">
       <div class="card">
         <h3><span class="dot"></span>Indicator extractor</h3>
-        <p class="note">Pulls IPs, domains, URLs, emails, hashes, CVEs, bitcoin, onions and TOX IDs out of any blob of text. Deduplicated and sorted.</p>
+        <p class="note">Pulls IPs, domains, URLs, emails, hashes, CVEs, bitcoin, onions and TOX IDs out of any blob of text. Defanged text is fine. Deduplicated and sorted. To check a whole report, paste it under <a href="#triage" data-jump="triage" style="color:var(--iris)">IOC triage</a> instead.</p>
         <label class="f">Paste log, note, report or email header</label>
         <textarea class="t" id="ioc-in" placeholder="Paste anything"></textarea>
         <div class="row">
@@ -1806,7 +1842,7 @@ function go(id){
   if(id==='map'&&typeof drawMap==='function')drawMap();
   if(id==='tracker'&&typeof tkLoad==='function')tkLoad();
   if(id==='keys'&&typeof ksLoad==='function')ksLoad();
-  if(id==='triage'&&typeof trSourcesRender==='function')trSourcesRender();
+  if(id==='triage'&&typeof trSourcesRender==='function'){trSourcesRender();trRender();}
 }
 $$('[data-nav] button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 
@@ -2555,14 +2591,8 @@ $('#tz-go').addEventListener('click',()=>{
 
 /* ==================== 08 NETWORK ==================== */
 const IOCRX={
-  'IPv4':/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g,
-  'URL':/\b(?:https?|hxxps?|ftp):\/\/[^\s<>"'\])]+/gi,
   'Onion':/\b[a-z2-7]{16}(?:[a-z2-7]{40})?\.onion\b/gi,
-  'Domain':/\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|io|ru|cn|info|biz|xyz|top|onion|de|uk|nl|fr|es|it|pl|br|in|us|co|me|cc|su|to|ws|site|online|club|shop|live|icu|pw|tk|cf|ga|ml|dev|app|cloud|pro|link|host|space|store|fun|life|world|today|email|team|works|zone|digital|network|systems|tech|solutions|services|group|agency|company|center|support|tools|wiki|press|news|blog)\b/gi,
-  'Email':/\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,24}\b/gi,
-  'MD5':/\b[a-f0-9]{32}\b/gi,'SHA-1':/\b[a-f0-9]{40}\b/gi,'SHA-256':/\b[a-f0-9]{64}\b/gi,
   'TOX ID':/\b[a-f0-9]{76}\b/gi,'Session ID':/\b05[a-f0-9]{64}\b/gi,
-  'CVE':/\bCVE-\d{4}-\d{4,7}\b/gi,
   'Bitcoin':/\b(?:[13][a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[a-z0-9]{25,71})\b/g,
   'Monero':/\b[48][0-9AB][1-9A-HJ-NP-Za-km-z]{93}\b/g,
   'Ethereum':/\b0x[a-fA-F0-9]{40}\b/g,
@@ -2572,16 +2602,15 @@ const IOCRX={
   'Bitmessage':/\bBM-[a-zA-Z0-9]{30,}\b/g
 };
 function extractIOC(text){
-  const res={};
-  for(const [k,rx] of Object.entries(IOCRX)){
-    const m=text.match(rx);
-    if(m){
-      let set=[...new Set(m.map(x=>x.trim()))];
-      if(k==='MD5')set=set.filter(h=>!/\b[a-f0-9]{40,}\b/.test(h));
-      if(k==='Domain')set=set.filter(d=>!d.endsWith('.onion'));
-      if(set.length)res[k]=set.sort();
-    }
-  }
+  const res={},scan=rpScan(text),flat=rpFlat(rpNormalise(text));
+  const put=(k,v)=>{const set=[...new Set(v)];if(set.length)res[k]=set.sort();};
+  const of=t=>scan.items.filter(f=>f.ioc.type===t).map(f=>f.ioc.value);
+  const hosts=scan.items.filter(f=>f.host).map(f=>f.host);
+  put('IPv4',of('ipv4').concat(hosts.filter(h=>parseIPv4(h))));put('IPv6',of('ipv6').concat(hosts.filter(h=>parseIPv6(h))));
+  put('URL',of('url').concat(flat.match(/\bftp:\/\/[^\s<>"'\])]+/gi)||[]));
+  put('Domain',scan.items.filter(f=>f.host&&f.known&&!tiIsIP(f.host)&&!f.host.endsWith('.onion')&&f.note!=='could be a file name').map(f=>f.host));
+  put('Email',scan.other.Email);put('MD5',of('md5'));put('SHA-1',of('sha1'));put('SHA-256',of('sha256'));put('CVE',scan.other.CVE);
+  for(const [k,rx] of Object.entries(IOCRX))put(k,(flat.match(rx)||[]).map(x=>x.trim()));
   return res;
 }
 function iocRender(res){
@@ -3111,11 +3140,19 @@ function tiRefang(v){
   v=v.trim().replace(/^["'<>]+|["'<>]+$/g,'');
   v=v.replace(/\\(?=[\[\](){}])/g,'').replace(/(\d)\\\.(?=\d)/g,'$1.').replace(/\[\s*\\\.\s*\]/g,'[.]');
   v=v.replace(/\[\s*\.\s*\]|\(\s*\.\s*\)|\{\s*\.\s*\}|\[dot\]|\(dot\)/gi,'.')
-     .replace(/\[\s*:\s*\]/g,':').replace(/\[\/\]/g,'/')
+     .replace(/\[\s*:\s*\/\/\s*\]/g,'://').replace(/\[\s*:\s*\]/g,':').replace(/\[\/\]/g,'/')
      .replace(/^h(?:xx|\*\*)p(s?)(?=\[?:)/i,'http$1').replace(/^fxp(?=\[?:)/i,'ftp');
   return v;
 }
-function tiTrim(v){if(SCHEME_RE.test(v))return v;return v.replace(/^[(\[{<"'“”„‘’«»]+/,'').replace(/[)\]}>"',;!?“”„‘’«»]+$/,'');}
+const tiLead=v=>v.replace(/^[(\[{<"'`*“”„‘’«»]+/,'');
+function tiTrim(v){
+  if(!SCHEME_RE.test(v))return v.replace(/[)\]}>"'`*,;.!?…“”„‘’«»]+$/,'');
+  /* a URL loses the full stop or quote of the sentence around it, and a closing bracket only when it opened outside the URL */
+  for(;;){
+    const c=v.slice(-1),open={')':'(',']':'[','}':'{','>':'<'}[c];
+    if(open?v.split(c).length>v.split(open).length:/["'`*,;.!…“”„‘’«»]/.test(c))v=v.slice(0,-1);else return v;
+  }
+}
 /* "аpple.com" with a Cyrillic а -> "xn--pple-43d.com", the form every source knows it by. Letters, digits and marks only. */
 function tiAscii(host){
   if(/^[\x00-\x7f]*$/.test(host))return host;
@@ -3149,7 +3186,7 @@ function tiUrl(value,original){
 }
 function tiClassify(raw){
   const original=String(raw).trim();
-  const value=tiAsciiHost(tiDropPort(tiTrim(tiRefang(original))));
+  const value=tiAsciiHost(tiDropPort(tiTrim(tiLead(tiRefang(tiLead(original))))));
   if(!value)return null;
   if(SCHEME_RE.test(value))return tiUrl(value,original);
   const o=parseIPv4(value);if(o)return {value:o.join('.'),type:'ipv4',original};
@@ -3174,6 +3211,123 @@ function tiParse(text){
     });
   });
   return {iocs,rejected};
+}
+
+/* ---------------- reading a whole report ----------------
+   Finds indicators in running text and says which ones to tick. Pure text work, nothing is sent. */
+/* top-level domains, from the ICANN part of publicsuffix.org: tells evil.eu from System.Diagnostics */
+const TLDS=new Set((
+  'aaa aarp abb abbott abbvie abc able abogado abudhabi ac academy accenture accountant accountants aco actor ad ads adult ae aeg aero aetna af afl '+
+  'africa ag agakhan agency ai aig airbus airforce airtel akdn al alibaba alipay allfinanz allstate ally alsace alstom am amazon americanexpress '+
+  'americanfamily amex amfam amica amsterdam analytics android anquan anz ao aol apartments app apple aq aquarelle ar arab aramco archi army arpa art '+
+  'arte as asda asia associates at athleta attorney au auction audi audible audio auspost author auto autos aw aws ax axa az azure ba baby baidu banamex '+
+  'band bank bar barcelona barclaycard barclays barefoot bargains baseball basketball bauhaus bayern bb bbc bbt bbva bcg bcn bd be beats beauty beer '+
+  'berlin best bestbuy bet bf bg bh bharti bi bible bid bike bing bingo bio biz bj black blackfriday blockbuster blog bloomberg blue bm bms bmw bn '+
+  'bnpparibas bo boats boehringer bofa bom bond boo book booking bosch bostik boston bot boutique box br bradesco bridgestone broadway broker brother '+
+  'brussels bs bt build builders business buy buzz bv bw by bz bzh ca cab cafe cal call calvinklein cam camera camp canon capetown capital capitalone car '+
+  'caravan cards care career careers cars casa case cash casino cat catering catholic cba cbn cbre cc cd center ceo cern cf cfa cfd cg ch chanel channel '+
+  'charity chase chat cheap chintai christmas chrome church ci cipriani circle cisco citadel citi citic city ck cl claims cleaning click clinic clinique '+
+  'clothing cloud club clubmed cm cn co coach codes coffee college cologne com commbank community company compare computer comsec condos construction '+
+  'consulting contact contractors cooking cool coop corsica country coupon coupons courses cpa cr credit creditcard creditunion cricket crown crs cruise '+
+  'cruises cu cuisinella cv cw cx cy cymru cyou cz dad dance data date dating datsun day dclk dds de deal dealer deals degree delivery dell deloitte '+
+  'delta democrat dental dentist desi design dev dhl diamonds diet digital direct directory discount discover dish diy dj dk dm dnp do docs doctor dog '+
+  'domains dot download drive dtv dubai dupont durban dvag dvr dz earth eat ec eco edeka edu education ee eg email emerck energy engineer engineering '+
+  'enterprises epson equipment er ericsson erni es esq estate et eu eurovision eus events exchange expert exposed express extraspace fage fail fairwinds '+
+  'faith family fan fans farm farmers fashion fast fedex feedback ferrari ferrero fi fidelity fido film final finance financial fire firestone firmdale '+
+  'fish fishing fit fitness fj fk flickr flights flir florist flowers fly fm fo foo food football ford forex forsale forum foundation fox fr free '+
+  'fresenius frl frogans frontier ftr fujitsu fun fund furniture futbol fyi ga gal gallery gallo gallup game games gap garden gay gb gbiz gd gdn ge gea '+
+  'gent genting george gf gg ggee gh gi gift gifts gives giving gl glass gle global globo gm gmail gmbh gmo gmx gn godaddy gold goldpoint golf goodyear '+
+  'goog google gop got gov gp gq gr grainger graphics gratis green gripe grocery group gs gt gu gucci guge guide guitars guru gw gy hair hamburg hangout '+
+  'haus hbo hdfc hdfcbank health healthcare help here hermes hiphop hisamitsu hitachi hiv hk hkt hm hn hockey holdings holiday homedepot homegoods homes '+
+  'homesense honda horse hospital host hosting hot hotel hotels hotmail house how hr hsbc ht hu hughes hyatt hyundai ibm icbc ice icu id ie ieee ifm '+
+  'ikano il im imamat imdb immo immobilien in inc industries infiniti info ing ink institute insurance insure int international intuit investments io '+
+  'ipiranga iq ir irish is ismaili ist istanbul it itau itv jaguar java jcb je jeep jetzt jewelry jio jll jm jmp jnj jo jobs joburg jot joy jp jpmorgan '+
+  'jprs juegos kaufen kddi ke kerryhotels kerryproperties kfh kg kh ki kia kids kim kindle kitchen kiwi km kn koeln komatsu kosher kp kpmg kpn kr krd '+
+  'kred kuokgroup kw ky kyoto kz la lacaixa lamborghini lamer land landrover lanxess lasalle lat latino latrobe law lawyer lb lc lds lease leclerc lefrak '+
+  'legal lego lexus lgbt li lidl life lifeinsurance lifestyle lighting like lilly limited limo lincoln link live living lk llc llp loan loans locker '+
+  'locus lol london lotte lotto love lpl lplfinancial lr ls lt ltd ltda lu lundbeck luxe luxury lv ly ma madrid maif maison makeup man management mango '+
+  'map market marketing markets marriott marshalls mattel mba mc mckinsey md me med media meet melbourne meme memorial men menu merck merckmsd mg mh '+
+  'miami microsoft mil mini mint mit mitsubishi mk ml mlb mls mm mma mn mo mobi mobile moda moe moi mom monash money monster mormon mortgage moscow moto '+
+  'motorcycles mov movie mp mq mr ms msd mt mtn mtr mu museum music mv mw mx my mz na nab nagoya name navy nba nc ne nec net netbank netflix network '+
+  'neustar new news next nextdirect nexus nf nfl ng ngo nhk ni nico nike nikon ninja nissan nissay nl no nokia norton now nowruz nowtv np nr nra nrw ntt '+
+  'nu nyc nz obi observer office okinawa olayan olayangroup ollo om omega one ong onion onl online ooo open oracle orange org organic origins osaka '+
+  'otsuka ott ovh pa page panasonic paris pars partners parts party pay pccw pe pet pf pfizer pg ph pharmacy phd philips phone photo photography photos '+
+  'physio pics pictet pictures pid pin ping pink pioneer pizza pk pl place play playstation plumbing plus pm pn pnc pohl poker politie porn post pr praxi '+
+  'press prime pro prod productions prof progressive promo properties property protection pru prudential ps pt pub pw pwc py qa qpon quebec quest racing '+
+  'radio re read realestate realtor realty recipes red redumbrella rehab reise reisen reit reliance ren rent rentals repair report republican rest '+
+  'restaurant review reviews rexroth rich richardli ricoh ril rio rip ro rocks rodeo rogers room rs rsvp ru rugby ruhr run rw rwe ryukyu sa saarland safe '+
+  'safety sakura sale salon samsclub samsung sandvik sandvikcoromant sanofi sap sarl sas save saxo sb sbi sbs sc scb schaeffler schmidt scholarships '+
+  'school schule schwarz science scot sd se search seat secure security seek select sener services seven sew sex sexy sfr sg sh shangrila sharp shell '+
+  'shia shiksha shoes shop shopping shouji show si silk sina singles site sj sk ski skin sky skype sl sling sm smart smile sn sncf so soccer social '+
+  'softbank software sohu solar solutions song sony soy spa space sport spot sr srl ss st stada staples star statebank statefarm stc stcgroup stockholm '+
+  'storage store stream studio study style su sucks supplies supply support surf surgery suzuki sv swatch swiss sx sy sydney systems sz tab taipei talk '+
+  'taobao target tatamotors tatar tattoo tax taxi tc tci td tdk team tech technology tel temasek tennis teva tf tg th thd theater theatre tiaa tickets '+
+  'tienda tips tires tirol tj tjmaxx tjx tk tkmaxx tl tm tmall tn to today tokyo tools top toray toshiba total tours town toyota toys tr trade trading '+
+  'training travel travelers travelersinsurance trust trv tt tube tui tunes tushu tv tvs tw tz ua ubank ubs ug uk unicom university uno uol ups us uy uz '+
+  'va vacations vana vanguard vc ve vegas ventures verisign versicherung vet vg vi viajes video vig viking villas vin vip virgin visa vision viva vivo '+
+  'vlaanderen vn vodka volvo vote voting voto voyage vu wales walmart walter wang wanggou watch watches weather weatherchannel web webcam weber website '+
+  'wed wedding weibo weir wf whoswho wien wiki williamhill win windows wine winners wme woodside work works world wow ws wtc wtf xbox xerox xin xxx xyz '+
+  'yachts yahoo yamaxun yandex ye yodobashi yoga yokohama you youtube yt yun za zappos zara zero zip zm zone zuerich zw').split(' '));
+const TLD_RESERVED=new Set(['test','example','invalid','onion']);
+const TLD_FILES=new Set(['zip','mov','sh','py','ps','so','cab','bz','pub']);   /* real domain endings, but more often a file name */
+const rpKnownTld=h=>{const t=h.split('.').pop();return TLDS.has(t)||TLD_RESERVED.has(t)||t.startsWith('xn--');};
+function rpNormalise(text){   /* join "evil [.] com" and drop invisible characters, keep the rest as written */
+  return String(text).replace(/\r/g,'').replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g,'').replace(/\u00a0/g,' ')
+    .replace(/[ \t]*(?:\\?\[[ \t]*(?:\\?\.|dot)[ \t]*\\?\]|\([ \t]*(?:\.|dot)[ \t]*\)|\{[ \t]*\.[ \t]*\})[ \t]*/gi,'[.]')
+    .replace(/[ \t]*(?:\\?\[[ \t]*(?:@|at)[ \t]*\\?\]|\([ \t]*(?:@|at)[ \t]*\))[ \t]*/gi,'@');
+}
+function rpFlat(norm){
+  return norm.replace(/\[\.\]/g,'.').replace(/\[\s*:\s*\/\/\s*\]/g,'://').replace(/\[:\]/g,':').replace(/\bh(?:xx|\*\*)p(s?)(?=:\/\/)/gi,'http$1').replace(/\bfxp(?=:\/\/)/gi,'ftp');
+}
+function rpPieces(tok){   /* "C2:198.51.100.23", "[evil.test](https://evil.test/)", "sha256=..." */
+  const hit=t=>{const i=tiClassify(t);return i?[i]:null;};
+  const whole=hit(tok)||hit(tiLead(tok).replace(/^[a-z][\w-]{0,20}[:=]/i,''));
+  if(whole)return whole;
+  return tok.split(/\]\(|[()"'<>“”„«»`=–—→•]|:(?!\/\/|\])/).map(p=>tiClassify(p.replace(/^\*?\./,''))).filter(Boolean);
+}
+const rpHost=i=>{if(i.type!=='url')return i.type==='domain'?i.value:'';try{return new URL(i.value).hostname.replace(/^\[|\]$/g,'').replace(/\.$/,'');}catch(e){return '';}};
+function rpScan(text){
+  const norm=rpNormalise(text),flat=rpFlat(norm),found=new Map(),left=new Set(),ranges=new Set();
+  const uniq=(rx)=>[...new Set(flat.match(rx)||[])];
+  for(const m of norm.matchAll(/[^\s,;|]+/g)){
+    const tok=m[0];
+    if(tok.length<4||!/[.:=]|[0-9a-f]{32}/i.test(tok))continue;
+    if(tok.includes('@')&&!tok.includes('//'))continue;   /* mail addresses are listed on their own */
+    const range=rpFlat(tok).match(/(?:^|[^\d.])((?:\d{1,3}\.){3}\d{1,3}\/\d{1,2})(?![\d.]*[\d/])/);
+    if(range&&RX.cidr.test(range[1])&&+range[1].split('/')[1]<=32){ranges.add(range[1]);continue;}
+    const fanged=/\[\s*[.:]|\[\/\]|h(?:xx|\*\*)ps?[:[]/i.test(tok);
+    for(const i of rpPieces(tok)){
+      const host=rpHost(i),ip=!host||tiIsIP(host);
+      if(i.type==='domain'&&!fanged&&!rpKnownTld(host)){left.add(i.value);continue;}   /* System.Diagnostics, end.Next */
+      const k=i.type+'|'+i.value;let f=found.get(k);
+      if(!f){
+        const a=m.index,z=a+tok.length;
+        const before=norm.slice(Math.max(0,a-70),a).replace(/\s+/g,' '),after=norm.slice(z,z+70).replace(/\s+/g,' ');
+        found.set(k,f={ioc:i,host,fanged:false,known:ip||rpKnownTld(host),before:a>70?before.replace(/^\S*\s/,''):before,tok,after:z+70<norm.length?after.replace(/\s\S*$/,''):after,n:0,
+          version:i.type==='ipv4'&&/\b(?:v|ver|version|build|release)[.:]?\s*$/i.test(before)});
+      }
+      f.n++;if(fanged)f.fanged=true;
+    }
+  }
+  const mails=uniq(/[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,24}\b/gi).filter(x=>rpKnownTld(x.toLowerCase().split('@')[1]));
+  mails.forEach(x=>{
+    const i=tiClassify(x.split('@')[1]);if(!i||found.has(i.type+'|'+i.value))return;
+    found.set(i.type+'|'+i.value,{ioc:i,host:i.value,fanged:false,known:true,mail:true,before:'',tok:x,after:'',n:1});
+  });
+  const items=[...found.values()],anyFanged=items.some(f=>f.fanged),al=alBuild();
+  items.forEach(f=>{
+    const type=f.ioc.type,named=type==='url'||type==='domain',allow=alMatch(f.ioc,al);
+    f.note=allow?'on the allowlist'
+      :f.mail?'only seen in a mail address'
+      :!f.known?'unusual domain ending'
+      :f.version?'could be a version number'
+      :type==='domain'&&!f.fanged&&f.ioc.value.split('.').length===2&&TLD_FILES.has(f.ioc.value.split('.').pop())?'could be a file name'
+      :named&&!f.fanged&&anyFanged?'not defanged like the others, often a reference'
+      :'';
+    f.on=!f.note;
+  });
+  return {items:items.filter(f=>f.on).concat(items.filter(f=>!f.on)),left:[...left],
+    other:{CVE:[...new Set(uniq(/\bCVE-\d{4}-\d{4,7}\b/gi).map(x=>x.toUpperCase()))],Email:mails,'IP range':[...ranges]}};
 }
 const isIP=t=>t==='ipv4'||t==='ipv6';
 const isHash=t=>t==='md5'||t==='sha1'||t==='sha256';
@@ -3914,10 +4068,12 @@ async function runLookup(t){
   cachePut(cn,t.row.ioc,r);
   return r;
 }
-async function trRun(){
+async function trRun(list){   /* list: indicators picked in the report review */
   if(TR.running){RUN.cancel=true;$('#tr-go').textContent='Stopping...';return;}
-  const text=$('#tr-in').value;if(!text.trim())return toast('Paste indicators first');
-  const {iocs,rejected}=tiParse(text);
+  const text=$('#tr-in').value;if(!list&&!text.trim())return toast('Paste indicators first');
+  const {iocs,rejected}=list?{iocs:list,rejected:[]}:tiParse(text);
+  if(!list&&rejected.length>=8&&rejected.length>iocs.length&&rpOpen('This reads like a report: check the list first'))return;
+  $('#rp-card').hidden=true;
   if(!iocs.length)return toast('No valid indicators found');
   if(DEMO){
     const canned=new Map(TR_DEMO.map(r=>[r.type+'|'+r.ioc,r]));
@@ -3947,8 +4103,9 @@ async function trRun(){
     await Promise.all([worker(),worker()]);
   }));
   clearInterval(timer);
+  TR.running=false;
   TR.results=p.rows.map(rowOut);trRender();trSourcesRender();
-  TR.running=false;btn.textContent='Run triage';btn.classList.add('p');
+  btn.textContent='Run triage';btn.classList.add('p');
   const blocked=[...BLOCKED].filter(n=>!VIA_RELAY.has(n)).map(srcLabel);
   prog.innerHTML=esc((RUN.cancel?'Stopped after '+done+' of '+total+' lookups. ':done+' lookups done. ')+
     (rejected.length?'Skipped, not an indicator: '+rejected.slice(0,8).join(', ')+(rejected.length>8?' ...':'')+'. ':''))+
@@ -3974,13 +4131,15 @@ function trRender(){
     return `<tr class="v-${esc(r.verdict)}">
       <td><span class="pill"><span class="g">${VGLYPH[r.verdict]||'?'}</span>${esc(r.verdict)}</span></td>
       <td><div class="sc"><div class="bar"><i style="width:${+r.score||0}%"></i></div><b>${+r.score||0}</b></div></td>
-      <td style="color:var(--paper)">${esc(r.ioc)}${r.original&&r.original!==r.ioc?`<div class="mut" style="font-size:10.5px">submitted as ${esc(r.original)}</div>`:''}</td>
+      <td style="color:var(--paper)">${esc(r.ioc)}${r.original&&r.original!==r.ioc?`<div class="mut" style="font-size:10.5px">submitted as ${esc(r.original)}</div>`:''}${seenHtml(r.type,r.ioc,!TR.running&&Object.keys(r.sources||{}).length?r.verdict:'')}</td>
       <td class="mut" style="text-transform:uppercase;letter-spacing:.1em;font-size:10px">${esc(r.type)}</td>
       <td><ul class="ev">${ev.join('')}</ul></td>
       <td style="white-space:nowrap"><button class="btn sm" data-pv="${i}" title="Send to the artifact bar and pivot">Pivot</button> <button class="btn sm" data-tk="${i}" title="Add to the IOC tracker">Track</button></td></tr>`;
   }).join('')||'<tr><td colspan="6" class="mut">Nothing to show yet. Paste indicators above, or load the demo.</td></tr>';
   $$('[data-pv]',$('#tr-table')).forEach(b=>b.addEventListener('click',()=>{$('#q').value=rows[+b.dataset.pv].ioc;classify();pivot();}));
   $$('[data-tk]',$('#tr-table')).forEach(b=>b.addEventListener('click',()=>trackSend([rows[+b.dataset.tk].ioc])));
+  const seen=rows.filter(r=>seenFor(r.type,r.ioc).rows.length).length;
+  $('#tr-seen').textContent=seen?seen+' of '+rows.length+' shown already in your tracker':'';
   const keys=trEvKeys(rows);$('#tr-evall').textContent=keys.length&&keys.every(k=>TR.open.has(k))?'Collapse all details':'Expand all details';
   $('#tr-evall').disabled=!keys.length;
 }
@@ -3997,6 +4156,100 @@ function trSourcesRender(){
     const cls=en&&cf&&!(BLOCKED.has(s.name)&&!VIA_RELAY.has(s.name))?'ready':'nokey';
     return `<a class="src ${cls}" href="#keys" data-jump="keys" title="${esc(s.types.join(', '))}">${esc(s.label)}${st==='ready'?'':' &middot; '+esc(st)}</a>`;
   }).join('');
+}
+
+/* ---------------- what the tracker already knows ---------------- */
+const SEEN={raw:null,map:new Map(),urls:new Map()};
+function seenIndex(){
+  let raw='';try{raw=localStorage.getItem(STORE_PREFIX+'tracker')||'';}catch(e){}
+  if(raw===SEEN.raw)return SEEN;
+  SEEN.raw=raw;SEEN.map=new Map();SEEN.urls=new Map();
+  const push=(m,k,e)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(e);};
+  TK.entries.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.id-a.id)).forEach(e=>{
+    push(SEEN.map,e.type+'|'+e.ioc,e);
+    if(e.type==='url')push(SEEN.urls,rpHost({type:'url',value:e.ioc}),e);
+  });
+  return SEEN;
+}
+function seenFor(type,value){
+  const x=seenIndex(),rows=x.map.get(type+'|'+value)||[];
+  let host=[],urls=[];
+  if(type==='url'){const h=tiClassify(rpHost({type,value}));if(h)host=x.map.get(h.type+'|'+h.value)||[];}
+  else if(type==='domain'||isIP(type))urls=x.urls.get(value)||[];
+  return {rows,host,urls};
+}
+function seenHtml(type,value,now){
+  const {rows,host,urls}=seenFor(type,value);
+  if(!rows.length&&!host.length&&!urls.length)return '';
+  const line=e=>{
+    const was=e.verdict?(now&&now!==e.verdict?`<span class="chg">was ${esc(e.verdict)}${e.score!=null?' ('+(+e.score)+')':''}, now ${esc(now)}</span>`:'last verdict '+esc(e.verdict)+(e.score!=null?' ('+(+e.score)+')':'')):'no verdict stored';
+    const c=String(e.context||'');
+    return `<div>${tlpBadge(e.tlp)} ${esc(e.date)} &middot; ${esc(e.source)||'no source'} &middot; ${was}${c?' &middot; '+esc(c.length>90?c.slice(0,90)+'...':c):''}</div>`;
+  };
+  const open=(q,label)=>`<button class="evtg" data-seen="${esc(q)}">${label} &#9656;</button>`;
+  let h='';
+  if(rows.length)h+=`<b>In your tracker</b>${rows.slice(0,3).map(line).join('')}`+open(value,rows.length>3?'Open all '+rows.length+' rows':'Open in tracker');
+  if(host.length)h+=`<div><b>Its host is in your tracker</b></div>${line(host[0])}`+open(host[0].ioc,'Open in tracker');
+  if(urls.length)h+=`<div><b>${plural(urls.length,'URL')} on this host in your tracker</b></div>`+open(value,'Open in tracker');
+  return `<div class="seen">${h}</div>`;
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-seen]');if(!b)return;
+  $('#tk-search').value=b.dataset.seen;$('#tk-filter').value='';go('tracker');
+  $('#tk-search').scrollIntoView({block:'center'});
+});
+
+/* ---------------- report review ---------------- */
+const RP={items:[],other:{},left:[]};
+function rpOpen(msg){
+  const text=$('#tr-in').value;if(!text.trim()){toast('Paste a report first');return false;}
+  const r=rpScan(text);
+  if(!r.items.length&&!Object.values(r.other).some(x=>x.length)){toast('No indicators found in this text');return false;}
+  Object.assign(RP,r);rpRender();
+  $('#rp-card').hidden=false;$('#rp-card').scrollIntoView({block:'start',behavior:'smooth'});$('#rp-title').focus({preventScroll:true});
+  toast(msg||plural(r.items.length,'indicator')+' found');
+  return true;
+}
+function rpSync(){
+  const on=RP.items.filter(f=>f.on).length,all=$('#rp-all');
+  $('#rp-sum').textContent=plural(RP.items.length,'indicator')+' found, '+on+' ticked. Nothing has been sent anywhere yet. Rows with a remark start unticked.';
+  all.checked=on>0&&on===RP.items.length;all.indeterminate=on>0&&on<RP.items.length;
+  $('#rp-run').disabled=$('#rp-track').disabled=!on;
+}
+function rpRender(){
+  $('#rp-table').querySelector('tbody').innerHTML=RP.items.map((f,n)=>`<tr class="${f.on?'':'off'}">
+    <td><input type="checkbox" value="${n}"${f.on?' checked':''} aria-label="Tick ${esc(f.ioc.value)}"></td>
+    <td style="color:var(--paper)">${esc(f.ioc.value)}${f.note?`<div class="rp-why">${esc(f.note)}</div>`:''}${seenHtml(f.ioc.type,f.ioc.value,'')}</td>
+    <td class="mut" style="text-transform:uppercase;letter-spacing:.1em;font-size:10px">${esc(f.ioc.type)}</td>
+    <td class="ctxs">${esc(f.before)}<b>${esc(f.tok)}</b>${esc(f.after)}${f.n>1?` <span class="mut">(${f.n} times)</span>`:''}</td></tr>`).join('')
+    ||'<tr><td colspan="4" class="mut">No IPs, domains, URLs or hashes in this text.</td></tr>';
+  const o=Object.entries(RP.other).filter(([,v])=>v.length);
+  $('#rp-other').innerHTML=(o.length?`<p class="note" style="margin-top:12px">Also in the text, but triage does not look these up:</p>`+
+      o.map(([k,v])=>`<p class="note" style="overflow-wrap:anywhere"><b>${esc(k)}</b> (${v.length}): ${v.map(esc).join(', ')}</p>`).join('')+
+      '<div class="row"><button class="btn sm" id="rp-case">Log these to case</button></div>':'')+
+    (RP.left.length?`<p class="note" style="margin-top:10px;overflow-wrap:anywhere">Left out, no real domain ending: ${esc(RP.left.slice(0,12).join(', '))}${RP.left.length>12?' and '+(RP.left.length-12)+' more':''}</p>`:'');
+  rpSync();
+}
+function rpWire(){
+  const ticked=()=>RP.items.filter(f=>f.on).map(f=>f.ioc);
+  $('#tr-report').addEventListener('click',()=>rpOpen());
+  $('#rp-close').addEventListener('click',()=>{$('#rp-card').hidden=true;});
+  $('#rp-table').addEventListener('change',ev=>{
+    const c=ev.target;if(c.type!=='checkbox')return;
+    if(c.id==='rp-all'){RP.items.forEach(f=>{f.on=c.checked;});rpRender();return;}
+    RP.items[+c.value].on=c.checked;c.closest('tr').classList.toggle('off',!c.checked);rpSync();
+  });
+  $('#rp-run').addEventListener('click',()=>{
+    if(TR.running)return toast('A triage is still running: stop it first');
+    trRun(ticked());
+  });
+  $('#rp-track').addEventListener('click',()=>trackSend(ticked().map(i=>i.value),true));
+  $('#rp-other').addEventListener('click',ev=>{
+    if(!ev.target.closest('#rp-case'))return;
+    const type={CVE:'cve',Email:'email','IP range':'cidr'};let n=0;
+    Object.entries(RP.other).forEach(([k,v])=>v.forEach(x=>{addCase(x,type[k],'Found in a pasted report',true);n++;}));
+    toast(n+' logged to case');
+  });
 }
 function trSend(values){
   $('#tr-in').value=values.join('\n');go('triage');
@@ -4591,9 +4844,9 @@ function tkExport(copyOnly){
   if(copyOnly)copy(md,rows.length+' rows copied as Markdown');
   else{dl('iocs-'+today()+'.md',md,'text/markdown');toast(rows.length+' rows exported');}
 }
-function trackSend(values){
+function trackSend(values,plain){
   $('#tk-in').value=values.join('\n');go('tracker');
-  toast(values.length+' ready: set TLP, source and context, then Add to tracker (the evidence comes along)');
+  toast(values.length+' ready: set TLP, source and context, then Add to tracker'+(plain?'':' (the evidence comes along)'));
 }
 function tkWire(){
   ocWire();
@@ -4620,7 +4873,7 @@ function tkWire(){
     try{
       const j=tkAddMany(rows.map(r=>({ioc:r.ioc,verdict:Object.keys(r.sources||{}).length?r.verdict:'',score:Object.keys(r.sources||{}).length?r.score:null,evidence:evFromResult(r)})),
         {tlp:$('#ts-tlp').value,confidence:$('#ts-conf').value,context:$('#ts-context').value,source:$('#ts-source').value,date:$('#ts-date').value});
-      toast(j.added+' added, '+j.updated+' updated in the IOC list');tkRender();
+      toast(j.added+' added, '+j.updated+' updated in the IOC list');tkRender();trRender();
     }catch(e){toast(e.message);}
   });
   $('#tk-import').addEventListener('click',()=>$('#tk-file').click());
@@ -5200,10 +5453,11 @@ function wireOpenCTI(){
 
 function trWire(){
   wireOpenCTI();
-  $('#tr-go').addEventListener('click',trRun);
+  $('#tr-go').addEventListener('click',()=>trRun());
+  rpWire();
   evWireToggle($('#tr-table'),TR.open);
   $('#tr-evall').addEventListener('click',()=>{const k=trEvKeys(trShown());const all=k.every(x=>TR.open.has(x));k.forEach(x=>all?TR.open.delete(x):TR.open.add(x));trRender();});
-  $('#tr-clear').addEventListener('click',()=>{if(TR.running)return;$('#tr-in').value='';TR.results=[];TR.filter=null;$('#tr-prog').textContent='';trRender();});
+  $('#tr-clear').addEventListener('click',()=>{if(TR.running)return;$('#tr-in').value='';TR.results=[];TR.filter=null;$('#tr-prog').textContent='';$('#rp-card').hidden=true;trRender();});
   $('#tr-demo').addEventListener('click',()=>{
     TR.results=JSON.parse(JSON.stringify(TR_DEMO));TR.filter=null;
     $('#tr-in').value=TR.results.map(r=>r.original||r.ioc).join('\n');trRender();
@@ -5251,7 +5505,7 @@ function trWire(){
   $('#qtriage').addEventListener('click',()=>{const q=$('#q').value.trim();if(q)trSend([q]);});
   $('#ioc-triage').addEventListener('click',()=>{
     const x=window.__ioc;if(!x)return toast('Extract first');
-    const vals=['IPv4','URL','Domain','MD5','SHA-1','SHA-256'].flatMap(k=>x[k]||[]);
+    const vals=['IPv4','IPv6','URL','Domain','MD5','SHA-1','SHA-256'].flatMap(k=>x[k]||[]);
     if(!vals.length)return toast('No IPs, domains, URLs or hashes in the extraction');
     trSend(vals);
   });

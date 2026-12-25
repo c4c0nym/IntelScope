@@ -14,6 +14,7 @@ from intelscope.models import IOC, IOCType
 
 _REFANG_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\[\s*\\?\.\s*\]|\(\s*\\?\.\s*\)|\{\s*\.\s*\}|\[dot\]|\(dot\)", re.I), "."),
+    (re.compile(r"\[\s*:\s*//\s*\]"), "://"),
     (re.compile(r"\[\s*:\s*\]"), ":"),
     (re.compile(r"\[/\]"), "/"),
     (re.compile(r"^h(?:xx|\*\*)p(s?)(?=\[?:)", re.I), r"http\1"),
@@ -42,8 +43,10 @@ _TOKEN_SPLIT = re.compile(r"[\s,;|]+")
 # Bullets, list numbering and stray punctuation pasted along with indicators are not indicators.
 _JUNK_TOKEN = re.compile(r"^(?:[\W_]+|\d{1,3}[.)])$")
 _CURLY = "“”„‘’«»"
-_LEADING = "([{<\"'" + _CURLY
-_TRAILING = ")]}>\"',;!?" + _CURLY
+_LEADING = "([{<\"'`*" + _CURLY
+_TRAILING = ")]}>\"'`*,;.!?…" + _CURLY
+_URL_TRAILING = "\"'`*,;.!…" + _CURLY
+_CLOSERS = {")": "(", "]": "[", "}": "{", ">": "<"}
 _HOST_PART = re.compile(r"^([a-z][a-z0-9+.-]*://(?:[^/?#@]*@)?)?([^/?#:@\[\]]+)(.*)$", re.I | re.S)
 _INLINE_COMMENT = re.compile(r"\s#")
 # "[2001:db8::1]:443", after the leading bracket may already have been trimmed off.
@@ -61,14 +64,21 @@ def refang(value: str) -> str:
 
 
 def _trim(value: str) -> str:
-    """Drop quotes and brackets pasted around an indicator: (1.2.3.4), "evil.test", <1.2.3.4>.
+    """Drop quotes, brackets and sentence punctuation after an indicator: 1.2.3.4). or "evil.test",
 
-    URLs keep their ends, since a closing bracket can belong to the URL. A trailing colon stays,
-    because an IPv6 address may end with one.
+    A URL loses the full stop of its sentence, and a closing bracket only when that bracket opened
+    outside the URL. A trailing colon stays, because an IPv6 address may end with one.
     """
-    if _SCHEME_RE.match(value):
-        return value
-    return value.lstrip(_LEADING).rstrip(_TRAILING)
+    if not _SCHEME_RE.match(value):
+        return value.rstrip(_TRAILING)
+    while value:
+        last = value[-1]
+        opener = _CLOSERS.get(last)
+        if last in _URL_TRAILING or (opener and value.count(last) > value.count(opener)):
+            value = value[:-1]
+        else:
+            break
+    return value
 
 
 def _drop_port(value: str) -> str:
@@ -139,7 +149,7 @@ def _url(value: str, original: str) -> IOC | None:
 def classify(raw: str) -> IOC | None:
     """Return a normalised IOC, or None if the string is not a supported indicator."""
     original = raw.strip()
-    value = _ascii_host(_drop_port(_trim(refang(original))))
+    value = _ascii_host(_drop_port(_trim(refang(original.lstrip(_LEADING)).lstrip(_LEADING))))
     if not value:
         return None
 
