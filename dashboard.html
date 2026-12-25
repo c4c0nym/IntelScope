@@ -632,7 +632,7 @@ code{font-family:var(--mono);color:var(--ivory)}
     <div class="grid g2">
       <div class="card">
         <h3><span class="dot"></span>Indicators</h3>
-        <p class="note">IPs, domains, URLs and file hashes, as many as you like. Separate them with spaces, tabs, commas, semicolons or new lines, in any mix. Defanged is fine, and so are ports, quotes and brackets around them; comments after <code>#</code>  are ignored. You can also paste a <b>whole report</b> and pick from what is found in it.</p>
+        <p class="note">IPs, domains, URLs and file hashes, as many as you like. Separate them with spaces, tabs, commas, semicolons or new lines, in any mix. Defanged is fine, and so are ports, quotes and brackets around them; comments after <code>#</code> are ignored. You can also paste a <b>whole report</b> and pick from what is found in it.</p>
         <textarea class="t" id="tr-in" style="min-height:150px" spellcheck="false" placeholder="198.51.100[.]23&#10;hxxp://update-check[.]cdn-delivery[.]test/payload/inv_2291.exe&#10;44d88612fea8a8f36de82e1278abb02f"></textarea>
         <div class="row">
           <button class="btn p" id="tr-go">Run triage</button>
@@ -773,7 +773,7 @@ code{font-family:var(--mono);color:var(--ivory)}
         </div>
         <div class="row"><button class="btn p" id="tk-export">Download Markdown</button><button class="btn" id="tk-copy">Copy Markdown</button><button class="btn" id="tk-oc">Download OpenCTI bundle</button><button class="btn" id="tk-import">Import Markdown...</button></div>
         <input type="file" id="tk-file" accept=".md,.markdown,.txt,text/markdown,text/plain" style="display:none">
-        <p class="note" style="margin-top:10px">Import reads a table with an <b>IOC</b> column (and any of TLP, Source, Date, Context), such as an earlier export. You can also paste the table into the box on the left. Rows already there are updated, not duplicated. An <b>Evidence</b> section under the table, as this tool exports it, is read back into the rows too.</p>
+        <p class="note" style="margin-top:10px">Import reads a table with an <b>IOC</b> column (and any of TLP, Confidence, Status, Review by, Source, Date, Context), such as an earlier export. You can also paste the table into the box on the left. Rows already there are updated, not duplicated. An <b>Evidence</b> section under the table, as this tool exports it, is read back into the rows too.</p>
         <p class="note" id="tk-msg" aria-live="polite"></p>
         <p class="note" style="margin-top:12px" id="tk-path"></p>
       </div>
@@ -3089,7 +3089,11 @@ function stGet(k,d,area){
   try{const s=area==='session'?sessionStorage:localStorage;const v=s.getItem(STORE_PREFIX+k);return v==null?d:JSON.parse(v);}catch(e){return d;}
 }
 function stSet(k,v,area){
-  try{const s=area==='session'?sessionStorage:localStorage;s.setItem(STORE_PREFIX+k,JSON.stringify(v));return true;}catch(e){return false;}
+  try{const s=area==='session'?sessionStorage:localStorage;s.setItem(STORE_PREFIX+k,JSON.stringify(v));return true;}
+  catch(e){
+    if(area!=='session'||k==='triage'||stGet('triage',null,'session')===null)return false;
+    stDel('triage','session');return stSet(k,v,area);   /* a kept triage never takes the room of a key */
+  }
 }
 function stDel(k,area){try{(area==='session'?sessionStorage:localStorage).removeItem(STORE_PREFIX+k);}catch(e){}}
 function stKeys(prefix){
@@ -3175,10 +3179,14 @@ const tiLead=v=>v.replace(/^[(\[{<"'`*“”„‘’«»]+/,'');
 function tiTrim(v){
   if(!SCHEME_RE.test(v))return v.replace(/[)\]}>"'`*,;.!?…“”„‘’«»]+$/,'');
   /* a URL loses the full stop or quote of the sentence around it, and a closing bracket only when it opened outside the URL */
-  for(;;){
-    const c=v.slice(-1),open={')':'(',']':'[','}':'{','>':'<'}[c];
-    if(open?v.split(c).length>v.split(open).length:/["'`*,;.!…“”„‘’«»]/.test(c))v=v.slice(0,-1);else return v;
+  const n={};for(const c of v)n[c]=(n[c]||0)+1;
+  let z=v.length;
+  for(;z>0;z--){
+    const c=v[z-1],open={')':'(',']':'[','}':'{','>':'<'}[c];
+    if(!(open?n[c]>(n[open]||0):/["'`*,;.!…“”„‘’«»]/.test(c)))break;
+    n[c]--;
   }
+  return v.slice(0,z);
 }
 /* "аpple.com" with a Cyrillic а -> "xn--pple-43d.com", the form every source knows it by. Letters, digits and marks only. */
 function tiAscii(host){
@@ -3300,8 +3308,8 @@ const TLD_FILES=new Set(['zip','mov','sh','py','ps','so','cab','bz','pub']);   /
 const rpKnownTld=h=>{const t=h.split('.').pop();return TLDS.has(t)||TLD_RESERVED.has(t)||t.startsWith('xn--');};
 function rpNormalise(text){   /* join "evil [.] com" and drop invisible characters, keep the rest as written */
   return String(text).replace(/\r/g,'').replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g,'').replace(/\u00a0/g,' ')
-    .replace(/[ \t]*(?:\\?\[[ \t]*(?:\\?\.|dot)[ \t]*\\?\]|\([ \t]*(?:\.|dot)[ \t]*\)|\{[ \t]*\.[ \t]*\})[ \t]*/gi,'[.]')
-    .replace(/[ \t]*(?:\\?\[[ \t]*(?:@|at)[ \t]*\\?\]|\([ \t]*(?:@|at)[ \t]*\))[ \t]*/gi,'@');
+    .replace(/[ \t]{0,3}(?:\\?\[[ \t]{0,3}(?:\\?\.|dot)[ \t]{0,3}\\?\]|\([ \t]{0,3}(?:\.|dot)[ \t]{0,3}\)|\{[ \t]{0,3}\.[ \t]{0,3}\})[ \t]{0,3}/gi,'[.]')
+    .replace(/[ \t]{0,3}(?:\\?\[[ \t]{0,3}(?:@|at)[ \t]{0,3}\\?\]|\([ \t]{0,3}(?:@|at)[ \t]{0,3}\))[ \t]{0,3}/gi,'@');
 }
 function rpFlat(norm){
   return norm.replace(/\[\.\]/g,'.').replace(/\[\s*:\s*\/\/\s*\]/g,'://').replace(/\[:\]/g,':').replace(/\bh(?:xx|\*\*)p(s?)(?=:\/\/)/gi,'http$1').replace(/\bfxp(?=:\/\/)/gi,'ftp');
@@ -3319,8 +3327,8 @@ function rpScan(text){
   for(const m of norm.matchAll(/[^\s,;|]+/g)){
     const tok=m[0];
     if(tok.length<4||!/[.:=]|[0-9a-f]{32}/i.test(tok))continue;
-    if(tok.includes('@')&&!tok.includes('//'))continue;   /* mail addresses are listed on their own */
-    const range=rpFlat(tok).match(/(?:^|[^\d.])((?:\d{1,3}\.){3}\d{1,3}\/\d{1,2})(?![\d.]*[\d/])/);
+    if(/[\w.%+-]@/.test(tok)&&!tok.includes('//'))continue;   /* mail addresses are listed on their own */
+    const range=!tok.includes('//')&&rpFlat(tok).match(/(?:^|[^\d./])((?:\d{1,3}\.){3}\d{1,3}\/\d{1,2})(?!\.?[\w/?%-])/);   /* not a path: 198.51.100.23/12.exe */
     if(range&&RX.cidr.test(range[1])&&+range[1].split('/')[1]<=32){ranges.add(range[1]);continue;}
     const fanged=/\[\s*[.:]|\[\/\]|h(?:xx|\*\*)ps?[:[]/i.test(tok);
     for(const i of rpPieces(tok)){
@@ -3336,10 +3344,10 @@ function rpScan(text){
       f.n++;if(fanged)f.fanged=true;
     }
   }
-  const mails=uniq(/[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,24}\b/gi).filter(x=>rpKnownTld(x.toLowerCase().split('@')[1]));
+  const mails=uniq(/[a-z0-9._%+-]{1,64}@(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}\b/gi).filter(x=>!NOT_TLDS.has(x.toLowerCase().split('.').pop()));
   mails.forEach(x=>{
     const i=tiClassify(x.split('@')[1]);if(!i||found.has(i.type+'|'+i.value))return;
-    found.set(i.type+'|'+i.value,{ioc:i,host:i.value,fanged:false,known:true,mail:true,before:'',tok:x,after:'',n:1});
+    found.set(i.type+'|'+i.value,{ioc:i,host:i.value,fanged:false,known:rpKnownTld(i.value),mail:true,before:'',tok:x,after:'',n:1});
   });
   const items=[...found.values()],anyFanged=items.some(f=>f.fanged),al=alBuild();
   items.forEach(f=>{
@@ -4527,7 +4535,10 @@ async function ocBundle(findings,o){
     return [marks.get(lvl).id];};
   const rel=async(kind,s,t,m,note)=>add({type:'relationship',spec_version:'2.1',id:await id5('relationship',kind+'|'+s+'|'+t),created_by_ref:author,created:ts,modified:ts,relationship_type:kind,source_ref:s,target_ref:t,object_marking_refs:m,...(note?{description:note}:{})});
   const refs=[],meta=o.meta||{},indIds=new Map();
+  /* the same indicator from two sources is one object: it is only revoked when no row still follows it */
+  const key=f=>f.type+'|'+f.ioc,live=new Set(findings.filter(f=>(f.status||'active')==='active'&&!f.observable_only).map(key));
   for(const orig of findings){
+    if((orig.status||'active')!=='active'&&live.has(key(orig)))continue;
     const f={...orig};for(const k of Object.keys(meta))if(meta[k]&&!f[k])f[k]=meta[k];
     const verdict=f.verdict||'';
     if(verdict==='benign'||f.allowlisted||!OC_TYPES[f.type])continue;
@@ -4894,7 +4905,7 @@ function tkMdEvidence(L,rows,defanged){
     const head=[];if(ev.verdict)head.push('Verdict '+ev.verdict+(ev.score!=null?', score '+ev.score:''));if(ev.checked)head.push('checked '+String(ev.checked).slice(0,10));
     if(head.length)L.push(head.join(', ')+'.','');
     (ev.sources||[]).forEach(s=>{
-      L.push('- **'+srcLabel(s.n).replace(/[<>*]/g,'')+'**: '+t(s.ok?s.summary:'error: '+(s.error||'')));
+      L.push('- **'+srcLabel(s.n).replace(/[<>*]/g,'')+'**: '+t(s.ok?s.summary+(s.at?' (from '+String(s.at).slice(0,10)+')':''):'error: '+(s.error||'')));
       if(!s.ok)return;
       Object.entries(s.data||{}).filter(evKeep).forEach(([k,x])=>{
         const tx=evText(x);
@@ -4941,6 +4952,7 @@ function tkEvRow(e){
     <button class="btn sm" data-act="evdel" title="Delete the stored evidence of this row, keep the row">${TK.armed==='ev'+e.id?'Sure?':'Remove evidence'}</button></div><ul class="ev">${items.join('')}</ul></td></tr>`;
 }
 function tkRender(){
+  if(!$('#ck-card').hidden&&!CK.running)ckShow();
   const all=TK.entries,rows=tkShown();
   $('#tk-count').textContent=all.length?(rows.length===all.length?all.length+' rows':rows.length+' of '+all.length+' rows'):'';
   const due=all.filter(tkDue).length;
@@ -5115,7 +5127,7 @@ async function ckRun(){
   let done=0,ready=[],broken='';const total=p.tasks.length;
   const save=()=>{
     if(!ready.length)return;
-    const batch=ready;ready=[];const doc=tkDoc();
+    const batch=ready,got={checked:0,failed:[],changed:[],first:[],kept:[]};ready=[];const doc=tkDoc();
     batch.forEach(row=>{
       const rows=doc.entries.filter(e=>e.type===row.ioc.type&&e.ioc===row.ioc.value&&tkStatus(e)==='active'),said={};
       if(!rows.length)return;   /* deleted or closed meanwhile */
@@ -5129,10 +5141,11 @@ async function ckRun(){
         e.evidence=ev;e.updated=nowZ();
         said[hold?'kept':!was?'first':was!==a.verdict?'changed':'same']=line;
       });
-      if(!Object.keys(said).length){out.failed.push(row.ioc.value);return;}
-      out.checked++;const k=['changed','kept','first'].find(x=>said[x]);if(k)out[k].push(said[k]);
+      if(!Object.keys(said).length){got.failed.push(row.ioc.value);return;}
+      got.checked++;const k=['changed','kept','first'].find(x=>said[x]);if(k)got[k].push(said[k]);
     });
-    try{tkSave(doc);}catch(e){broken=e.message;RUN.cancel=true;}
+    try{tkSave(doc);}catch(e){broken=e.message;RUN.cancel=true;return;}   /* not saved, so not reported */
+    out.checked+=got.checked;['failed','changed','first','kept'].forEach(k=>out[k].push(...got[k]));
   };
   const tick=()=>{prog.textContent='Lookup '+done+' of '+total+(RUN.waiting?' · waiting for '+RUN.waiting:'')+'. Finished indicators are saved as they come in.';};
   const timer=setInterval(()=>{save();tick();},1000);tick();
@@ -5156,7 +5169,6 @@ function ckWire(){
   $('#ck-close').addEventListener('click',()=>{if(CK.running)return toast('Stop the re-check first');$('#ck-card').hidden=true;});
   $('#ck-go').addEventListener('click',ckRun);
   ['#ck-recent','#ck-strict'].forEach(s=>$(s).addEventListener('change',ckShow));
-  ['#tk-search','#tk-filter','#tk-status'].forEach(s=>$(s).addEventListener('input',()=>{if(!$('#ck-card').hidden&&!CK.running)ckShow();}));
 }
 
 /* ==================== OpenCTI objects and relationships (editor) ==================== */
@@ -5656,7 +5668,7 @@ function wireOpenCTI(){
     finally{busy=false;refresh();}
   }
   function review(manual){
-    const parsed=manual?tiParse($('#tr-in').value):null;
+    const parsed=!manual?null:$('#rp-card').hidden?tiParse($('#tr-in').value):{iocs:RP.items.filter(f=>f.on).map(f=>f.ioc),rejected:[]};
     const source=manual?parsed.iocs.map(i=>({type:i.type,ioc:i.value,verdict:'malicious'})):
       trShown().filter(r=>['malicious','suspicious'].includes(r.verdict)&&!r.allowlisted);
     const unique=new Map();
@@ -5716,11 +5728,12 @@ function trWire(){
   $('#tr-evall').addEventListener('click',()=>{const k=trEvKeys(trShown());const all=k.every(x=>TR.open.has(x));k.forEach(x=>all?TR.open.delete(x):TR.open.add(x));trRender();});
   $('#tr-clear').addEventListener('click',()=>{if(TR.running)return;$('#tr-in').value='';trSet([],'run');$('#tr-prog').textContent='';$('#rp-card').hidden=true;trRender();});
   $('#tr-demo').addEventListener('click',()=>{
+    if(TR.running)return toast('A triage is running: stop it first');
     trSet(JSON.parse(JSON.stringify(TR_DEMO)),'demo');
     $('#tr-in').value=TR.results.map(r=>r.original||r.ioc).join('\n');trRender();
     toast('Demo data: canned answers on reserved ranges, nothing was looked up');
   });
-  $('#tr-import').addEventListener('click',()=>$('#tr-file').click());
+  $('#tr-import').addEventListener('click',()=>TR.running?toast('A triage is running: stop it first'):$('#tr-file').click());
   $('#tr-file').addEventListener('change',async e=>{
     const f=e.target.files[0];if(!f)return;
     try{
@@ -6067,7 +6080,7 @@ const GX=(()=>{
     tkDoc().entries.slice(-CAP).forEach(e=>{
       const n=item(gtype(e.type),String(e.ioc));if(!n)return;
       n.trk.push(e);
-      if(e.verdict&&(n.verdict==null||(VRANK[e.verdict]||0)>(VRANK[n.verdict]||0))){n.verdict=e.verdict;n.score=e.score;}
+      if(e.verdict&&tkStatus(e)!=='false-positive'&&(n.verdict==null||(VRANK[e.verdict]||0)>(VRANK[n.verdict]||0))){n.verdict=e.verdict;n.score=e.score;}
     });
     if(L.example)EXAMPLE.forEach(([t,v,vd,sc,note])=>{
       const n=item(t,v);if(!n)return;n.example=true;if(!n.trk.length&&!n.case.length){n.verdict=vd;n.score=sc;n.note=note;}

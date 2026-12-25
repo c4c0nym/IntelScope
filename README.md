@@ -336,7 +336,7 @@ Search and filter first to re-check a selection.
   earlier answer, marked with the date. A row that no source answered for stays as it was.
 
 Rows marked revoked or false positive are not re-checked. In the OpenCTI bundle their indicator is `revoked`, so
-importing it tells the platform to stop using it. Triage shows it when an indicator is marked as a false positive.
+importing it tells the platform to stop using it, unless another row still follows it. Triage shows it when an indicator is marked as a false positive.
 
 ## Usage
 
@@ -462,7 +462,7 @@ observable creation. The indicator-only download has no TLP markings or Report.
 | IP `located-at` **Country** | AbuseIPDB, VirusTotal, ASN-DROP |
 | Domain `resolves-to` IP | passive DNS (up to 10, malicious and suspicious only) |
 | Indicator `indicates` **Malware** (family) | ThreatFox families, URLhaus and MalwareBazaar signatures. Not for false positives |
-| Labels, external references (ThreatFox, URLhaus, VirusTotal) | source tags and threat types |
+| Labels, external references (ThreatFox, URLhaus, MalwareBazaar, VirusTotal) | source tags and threat types |
 | **TLP marking**, **author**, **Report** that holds everything | `--tlp` (default AMBER); `--source` becomes the author organisation; `--context` and `--date` go on the indicator. Tracker rows keep their own TLP, confidence, context, source and date |
 
 ### Objects and relationships in the dashboard
@@ -560,7 +560,7 @@ Roughly in this order:
 3. **Share the tracker.** Export as STIX 2.1 with TLP markings, push to MISP and OpenCTI, and import from CSV, STIX and MISP.
 4. **Re-check on a schedule.** The dashboard re-checks on request; do it automatically, also on the command line.
 5. **Blocklist and SIEM exports.** Filter by verdict and write plain lists, firewall formats and Splunk or Sentinel watchlists.
-6. **Reach and polish.** Email and CVE indicator types, a bulk mode that resumes after an interruption, configurable source weights, a Windows `.exe`, Docker and a PyPI release.
+6. **Reach and polish.** Email and CVE indicator types, a command line run that resumes after an interruption, configurable source weights, a Windows `.exe`, Docker and a PyPI release.
 
 ASN-DROP is published by [The Spamhaus Project](https://www.spamhaus.org/drop/terms/) and IP-to-ASN
 data comes from [RIPEstat](https://stat.ripe.net/). Both are free; please respect their terms.

@@ -155,3 +155,11 @@ def test_stored_junk_and_demo_answers_are_refused(page):  # noqa: F811
         page.evaluate(put, json.dumps({**base, **change}))
         page.reload()
         assert results(page) == []
+
+
+def test_a_kept_triage_never_takes_the_room_of_a_key(page):  # noqa: F811
+    page.goto(PAGE)
+    ok = page.evaluate("""() => { TR.forget = true; let s = 'x'.repeat(5242800);
+      while (!stSet('triage', s, 'session')) s = s.slice(20);
+      return stSet('keys.virustotal', {api_key: 'k'.repeat(64)}, 'session') && !!keysFor('virustotal').api_key; }""")
+    assert ok

@@ -189,3 +189,28 @@ def test_backup_keeps_status_and_history(page):  # noqa: F811
     page.evaluate("() => { const d = tkDoc(); d.entries[0].prev = {verdict: 'low', score: 3, at: '2026-12-01'}; tkSave(d); }")
     kept = page.evaluate("cleanTracker(tkDoc()).entries[0]")
     assert (kept["status"], kept["review"], kept["prev"]) == ("revoked", "2999-01-01", {"verdict": "low", "score": 3, "at": "2026-12-01"})
+
+
+def test_the_summary_follows_the_rows_shown(page):  # noqa: F811
+    tracker(page, [("45.83.64.1", {"review": "2026-01-01"}), ("45.83.64.2", {}), ("45.83.64.3", {})])
+    page.click("#tk-recheck")
+    assert page.inner_text("#ck-sum").startswith("3 indicators")
+    page.click("#tk-due")
+    assert page.inner_text("#ck-sum").startswith("1 indicator ")
+
+
+def test_results_that_could_not_be_saved_are_not_reported(page):  # noqa: F811
+    tracker(page, [("45.83.64.1", {"verdict": "malicious", "score": 90})])
+    page.evaluate("() => { let s = 'x'.repeat(5242800); while (!stSet('zz', s)) s = s.slice(20); }")
+    recheck(page)
+    assert "browser storage is full" in page.inner_text("#ck-prog") and page.inner_text("#ck-out") == ""
+    assert page.evaluate(ENTRIES)[0][1] == "malicious"
+
+
+def test_the_graph_does_not_show_a_false_positive_as_malicious(page):  # noqa: F811
+    tracker(page, [("fp.test", {"verdict": "malicious", "score": 90, "status": "false-positive"}),
+                   ("bad.test", {"verdict": "malicious", "score": 90})])
+    page.evaluate("go('graph')")
+    page.wait_for_selector("[aria-label^='Entry: bad.test']", state="attached")
+    assert page.locator("[aria-label='Entry: fp.test']").count() == 1
+    assert page.locator("[aria-label='Entry: bad.test, malicious']").count() == 1

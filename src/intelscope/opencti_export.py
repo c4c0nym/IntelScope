@@ -262,7 +262,12 @@ def to_opencti(
         m = markings.setdefault(level, marking(level))
         return [m["id"]]
 
+    # The same indicator from two sources is one object: it is only revoked when no row still follows it.
+    live = {(f["type"], f["ioc"]) for f in findings
+            if (f.get("status") or "active") == "active" and not f.get("observable_only")}
     for original in findings:
+        if (original.get("status") or "active") != "active" and (original["type"], original["ioc"]) in live:
+            continue
         f = dict(original)
         for key, val in (meta or {}).items():
             if val and not f.get(key):

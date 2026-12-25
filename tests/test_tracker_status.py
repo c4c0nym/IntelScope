@@ -88,3 +88,15 @@ def test_closed_rows_are_revoked_in_both_opencti_exports(tmp_path):
     ind, says, _ = view(ours)
     assert [ind[n][0] for n in ("a.test", "r.test", "f.test")] == [False, True, True]
     assert "intelscope:false-positive" in ind["f.test"][1] and says == {"a.test", "r.test"}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_an_indicator_another_row_still_follows_is_not_revoked(tmp_path):
+    t = Tracker(tmp_path / "t.json")
+    t.add("evil.test", status="revoked", source="old feed", when="2026-12-01")
+    t.add("evil.test", source="own case", when="2026-12-01")
+    ours = json.loads(to_opencti(findings_from_tracker(t.entries()), now=NOW))
+    theirs = run(tmp_path, tracked=[e.to_dict() for e in t.entries()], opts={"now": "2026-12-15T12:00:00.000Z"})["bundle"]
+    for bundle in (ours, theirs):
+        (ind,) = [o for o in bundle["objects"] if o["type"] == "indicator"]
+        assert "revoked" not in ind

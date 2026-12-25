@@ -114,3 +114,31 @@ def test_review_fits_a_phone(page):  # noqa: F811
     page.fill("#tr-in", REPORT)
     page.click("#tr-report")
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+def scan(pg, text):
+    return pg.evaluate("t => { const r = rpScan(t); return [r.items.map(f => f.ioc.value), r.other['IP range'], r.other.Email]; }", text)
+
+
+def test_paths_ranges_and_mail_are_told_apart(page):  # noqa: F811
+    page.goto(PAGE)
+    text = "hxxp://45.83.64[.]9/22 45.83.64[.]9/12.exe 45.83.65.0/24. evil[.]com/@user a@corp.local icon@2x.png"
+    items, ranges, mail = scan(page, text)
+    assert items == ["http://45.83.64.9/22", "http://45.83.64.9/12.exe", "http://evil.com/@user", "corp.local"]
+    assert ranges == ["45.83.65.0/24"] and mail == ["a@corp.local"]
+
+
+@pytest.mark.parametrize("js", ["'QUJD'.repeat(25000)", "'a' + ' '.repeat(100000) + 'b'", "'a.'.repeat(50000)",
+                                "'http://a.com/' + ')'.repeat(50000)"])
+def test_one_long_string_does_not_freeze_the_page(page, js):  # noqa: F811
+    page.goto(PAGE)
+    assert page.evaluate(f"() => {{ const t = {js}, a = performance.now(); rpScan(t); return performance.now() - a; }}") < 1500
+
+
+def test_opencti_from_paste_uses_the_ticked_rows(page):  # noqa: F811
+    page.goto(PAGE + "#triage")
+    page.fill("#tr-in", REPORT)
+    page.click("#tr-report")
+    page.click("#oc-manual")
+    rows = page.inner_text("#oc-rows")
+    assert "evil-login.eu" in rows and "vendor-blog" not in rows

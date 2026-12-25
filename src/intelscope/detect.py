@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Iterable
 from urllib.parse import urlsplit
 
@@ -71,14 +72,16 @@ def _trim(value: str) -> str:
     """
     if not _SCHEME_RE.match(value):
         return value.rstrip(_TRAILING)
-    while value:
-        last = value[-1]
+    count = Counter(value)
+    end = len(value)
+    while end:
+        last = value[end - 1]
         opener = _CLOSERS.get(last)
-        if last in _URL_TRAILING or (opener and value.count(last) > value.count(opener)):
-            value = value[:-1]
-        else:
+        if not (count[last] > count[opener] if opener else last in _URL_TRAILING):
             break
-    return value
+        count[last] -= 1
+        end -= 1
+    return value[:end]
 
 
 def _drop_port(value: str) -> str:
