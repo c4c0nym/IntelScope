@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from tabs import tap
 from test_report_and_seen import REPORT, names
 from test_standalone import PAGE, page, triage  # noqa: F401  (page is a fixture)
 
@@ -119,7 +120,7 @@ def test_clear_and_forget_leave_nothing(page):  # noqa: F811
     page.evaluate("go('keys')")
     page.once("dialog", lambda d: d.accept())
     with page.expect_navigation():
-        page.click("[data-cfgact=wipe]")
+        tap(page, "[data-cfgact=wipe]")
     assert results(page) == [] and page.input_value("#tr-in") == ""
 
 

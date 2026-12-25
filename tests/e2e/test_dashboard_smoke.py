@@ -19,6 +19,7 @@ import threading
 from collections.abc import Iterator
 
 import pytest
+from tabs import reveal, tap
 
 from intelscope.export import OPENCTI_EXTENSION
 from intelscope.server import serve
@@ -143,7 +144,7 @@ def test_opencti_paste_and_triage_download(page, dashboard_url):
     page.click("#oc-close")
     page.click("#tr-demo")
     page.click('#tr-filter [data-v="suspicious"]')
-    page.click("#oc-triage")
+    tap(page, "#oc-triage")
     with page.expect_download() as download:
         page.click("#oc-file")
     _, suspect = json.loads(download.value.path().read_bytes())["objects"]
@@ -166,11 +167,12 @@ def test_opencti_paste_and_triage_download(page, dashboard_url):
 def test_tracker_relationship_survives_investigation_review(page, dashboard_url):
     page.goto(dashboard_url)
     page.click("button[data-go=tracker]")
+    reveal(page, "#oc-sv")
     page.fill("#oc-sv", "Demo actor")
     page.select_option("#oc-rt", "uses")
     page.fill("#oc-tv", "Demo malware")
     page.select_option("#oc-rtlp", "AMBER+STRICT")
-    page.click("#oc-radd")
+    tap(page, "#oc-radd")
     assert page.locator("#oc-rtable tbody").get_by_text("Demo actor", exact=False).count() == 1
 
     page.click("button[data-go=triage]")
@@ -179,7 +181,7 @@ def test_tracker_relationship_survives_investigation_review(page, dashboard_url)
     page.click("#oc-close")
     page.click("button[data-go=tracker]")
     with page.expect_download() as download:
-        page.click("#tk-oc")
+        tap(page, "#tk-oc")
     objects = {o["id"]: o for o in json.loads(download.value.path().read_bytes())["objects"]}
     rel = next(o for o in objects.values() if o.get("relationship_type") == "uses")
     assert objects[rel["source_ref"]]["name"] == "Demo actor"
