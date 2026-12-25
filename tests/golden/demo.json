@@ -258,6 +258,17 @@
           "error": null,
           "cached": false
         },
+        "bazaar": {
+          "provider": "bazaar",
+          "ok": true,
+          "found": false,
+          "score": null,
+          "benign": false,
+          "summary": "no record",
+          "data": {},
+          "error": null,
+          "cached": false
+        },
         "opencti": {
           "provider": "opencti",
           "ok": true,

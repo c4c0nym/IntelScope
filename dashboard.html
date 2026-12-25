@@ -451,6 +451,15 @@ tr.evrow>td{background:rgba(0,0,0,.18);padding:8px 12px 10px}
 .tkform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .tkform label,.kf label{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
 .tkform .wide{grid-column:1/-1}
+.tkst{min-width:118px;padding:4px 6px;font-size:11px}
+.due{color:var(--amber);font-weight:600}
+tr.closed td{opacity:.62}
+.chg{color:var(--ivory)}
+label.ck{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--text);margin:6px 0}
+label.ck input{accent-color:var(--mint)}
+.ckrow{margin:6px 0;padding-left:8px;border-left:2px solid var(--c,var(--line));font-size:11.5px;overflow-wrap:anywhere}
+.ckrow b{color:var(--paper)}
+#ck-out h4{margin:12px 0 4px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--iris)}
 .tkbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 8px}
 .tkbar input.t{max-width:280px}.tkbar select.t{width:auto}
 #tk-table td{vertical-align:top}
@@ -618,7 +627,7 @@ code{font-family:var(--mono);color:var(--ivory)}
   <!-- 03 TRIAGE -->
   <section class="view" id="v-triage">
     <div class="vhead"><span class="kicker">03</span><h2>IOC triage</h2></div>
-    <p class="vsub">Paste indicators from a report or an alert, defanged is fine. Each one is checked against up to twelve threat-intel sources and gets one score and a verdict, with the evidence behind it, so you know what to look at first.</p>
+    <p class="vsub">Paste indicators from a report or an alert, defanged is fine. Each one is checked against up to thirteen threat-intel sources and gets one score and a verdict, with the evidence behind it, so you know what to look at first.</p>
     <div class="banner" id="tr-mode"></div>
     <div class="grid g2">
       <div class="card">
@@ -679,6 +688,7 @@ code{font-family:var(--mono);color:var(--ivory)}
         <div><label for="ts-tlp">TLP</label><select class="t" id="ts-tlp"></select></div>
         <div><label for="ts-conf">Confidence</label><select class="t" id="ts-conf"><option>low</option><option selected>medium</option><option>high</option></select></div>
         <div><label for="ts-date">Date</label><input class="t" type="date" id="ts-date"></div>
+        <div><label for="ts-review">Review by (optional)</label><input class="t" type="date" id="ts-review"></div>
         <div class="wide"><label for="ts-source">Source</label><input class="t" id="ts-source" maxlength="200" placeholder="Report, feed, person or case it came from" autocomplete="off"></div>
         <div class="wide"><label for="ts-context">Context</label><input class="t" id="ts-context" maxlength="2000" placeholder="Why it matters: campaign, what you saw, ticket" autocomplete="off"></div>
         <div class="wide"><label for="ts-report">Report name</label><input class="t" id="ts-report" maxlength="200" placeholder="Optional: name of the Report in the OpenCTI bundle" autocomplete="off"></div>
@@ -747,6 +757,7 @@ code{font-family:var(--mono);color:var(--ivory)}
           <div><label for="tk-tlp">TLP</label><select class="t" id="tk-tlp"><option>CLEAR</option><option>GREEN</option><option selected>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select></div>
           <div><label for="tk-conf">Confidence</label><select class="t" id="tk-conf"><option>low</option><option selected>medium</option><option>high</option></select></div>
           <div><label for="tk-date">Date</label><input class="t" type="date" id="tk-date"></div>
+          <div><label for="tk-review">Review by (optional)</label><input class="t" type="date" id="tk-review"></div>
           <div class="wide"><label for="tk-source">Source</label><input class="t" id="tk-source" maxlength="200" placeholder="Report, feed, person or case it came from" autocomplete="off"></div>
           <div class="wide"><label for="tk-context">Context</label><input class="t" id="tk-context" maxlength="2000" placeholder="Why it matters: campaign, what you saw, ticket" autocomplete="off"></div>
         </div>
@@ -770,12 +781,27 @@ code{font-family:var(--mono);color:var(--ivory)}
     <div class="tkbar">
       <input class="t" id="tk-search" placeholder="Search indicator, source or context" autocomplete="off">
       <select class="t" id="tk-filter" aria-label="Filter by TLP"><option value="">All TLP</option><option>CLEAR</option><option>GREEN</option><option>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select>
+      <select class="t" id="tk-status" aria-label="Filter by status"><option value="">Any status</option><option value="active">Active</option><option value="revoked">Revoked</option><option value="false-positive">False positive</option><option value="due">Due for review</option><option value="changed">Verdict changed</option></select>
       <span class="mut" id="tk-count"></span>
+      <button class="btn sm" id="tk-due" title="Show active rows whose review date has come" hidden></button>
+      <button class="btn sm" id="tk-recheck" title="Look up the active rows shown again and see which verdicts changed">Re-check</button>
       <button class="btn sm" id="tk-evall" title="Show or hide the evidence of every row shown">Expand all evidence</button>
+    </div>
+    <div class="card" id="ck-card" style="margin-bottom:12px" hidden>
+      <div class="row" style="justify-content:space-between;margin:0">
+        <h3><span class="dot"></span>Re-check tracked indicators</h3>
+        <button class="btn sm" id="ck-close">Close</button>
+      </div>
+      <p class="note" id="ck-sum"></p>
+      <label class="ck"><input type="checkbox" id="ck-recent" checked> Skip what was checked in the last 24 hours</label>
+      <label class="ck"><input type="checkbox" id="ck-strict"> Also send TLP:AMBER+STRICT and TLP:RED indicators to the sources</label>
+      <div class="row"><button class="btn p" id="ck-go">Start re-check</button></div>
+      <p class="note" id="ck-prog" role="status"></p>
+      <div id="ck-out"></div>
     </div>
     <div class="card" style="overflow-x:auto">
       <table class="tb" id="tk-table">
-        <thead><tr><th>Indicator</th><th>Type</th><th>TLP</th><th>Confidence</th><th>Source</th><th>Date</th><th>Context</th><th></th></tr></thead>
+        <thead><tr><th>Indicator</th><th>Type</th><th>TLP</th><th>Confidence</th><th>Status</th><th>Source</th><th>Date</th><th>Context</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -3388,6 +3414,13 @@ function relayOn(){return CFG.relayMode!=='off'&&/^https:\/\//i.test(CFG.relay||
 async function http(src,url,opt){
   if(DEMO)throw new NetErr('demo mode: nothing is looked up','demo');
   opt=opt||{};
+  const name=src&&src.name;
+  /* a relay set up with older Worker code does not know hosts added since */
+  const relayed=async()=>{
+    const r=await once(true);
+    if(r.status===403&&/^host not allowed/.test(await r.clone().text().catch(()=>'')))throw new NetErr('your relay does not allow this source yet: copy the new Worker code under API keys into your Worker','relay');
+    VIA_RELAY.add(name);return r;
+  };
   const once=async(viaRelay)=>{
     const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),(CFG.timeoutSec||20)*1000);
     let target=url;const headers=Object.assign({},opt.headers||{});
@@ -3400,13 +3433,12 @@ async function http(src,url,opt){
       throw new NetErr(viaRelay?'relay unreachable or refused the request':'blocked by the browser (the source does not allow web pages to call it), or offline','cors');
     }finally{clearTimeout(t);}
   };
-  const name=src&&src.name;
-  if(relayOn()&&(CFG.relayMode==='always'||BLOCKED.has(name))){const r=await once(true);VIA_RELAY.add(name);return r;}
+  if(relayOn()&&(CFG.relayMode==='always'||BLOCKED.has(name)))return relayed();
   try{const r=await once(false);if(name)BLOCKED.delete(name);return r;}
   catch(e){
     if(e.kind!=='cors')throw e;
     if(name)BLOCKED.add(name);
-    if(relayOn()){const r=await once(true);VIA_RELAY.add(name);return r;}
+    if(relayOn())return relayed();
     throw e;
   }
 }
@@ -3535,8 +3567,8 @@ const SOURCES=[
      country:d.countryName?d.countryName+(d.countryCode?' ('+d.countryCode+')':''):d.countryCode,domain:d.domain,hostnames:more(d.hostnames||[],8),
      last_reported:when(d.lastReportedAt),tor:d.isTor,public:d.isPublic,allowlisted:d.isWhitelisted,recent_reports:recent,report:this.web(i)}});
  }},
-{name:'urlhaus',label:'URLhaus',types:['ipv4','domain','url','md5','sha256'],weight:1.0,rate:[30,60],shares:'threatfox',
- fields:KEYF('abuse.ch Auth-Key'),keyUrl:'https://auth.abuse.ch/',note:'The same free abuse.ch key as ThreatFox, so entering it once covers both.',browser:'unknown',
+{name:'urlhaus',label:'URLhaus',types:['ipv4','domain','url','md5','sha256'],weight:1.0,rate:[30,60],shares:['threatfox','bazaar'],
+ fields:KEYF('abuse.ch Auth-Key'),keyUrl:'https://auth.abuse.ch/',note:'The same free abuse.ch key as ThreatFox and MalwareBazaar, so entering it once covers all three.',browser:'unknown',
  web:i=>'https://urlhaus.abuse.ch/browse.php?search='+encodeURIComponent(i.value),
  async lookup(i,k){
    let ep,form;
@@ -3577,8 +3609,8 @@ const SOURCES=[
        urls:urls.slice(0,6).map(u=>compact({url:cap(u.url,200),status:u.url_status,file:u.filename?cap(u.filename,80):null,first_seen:day(u.firstseen)})),
        bazaar:b.sha256_hash?'https://bazaar.abuse.ch/sample/'+b.sha256_hash+'/':null,reference:'https://urlhaus.abuse.ch/browse.php?search='+encodeURIComponent(i.value)}});
  }},
-{name:'threatfox',label:'ThreatFox',types:['ipv4','domain','url','md5','sha256'],weight:0.95,rate:[30,60],shares:'urlhaus',
- fields:KEYF('abuse.ch Auth-Key'),keyUrl:'https://auth.abuse.ch/',note:'The same free abuse.ch key as URLhaus, so entering it once covers both. The API only returns IOCs from the last six months; older ones are still on the website.',browser:'unknown',
+{name:'threatfox',label:'ThreatFox',types:['ipv4','domain','url','md5','sha256'],weight:0.95,rate:[30,60],shares:['urlhaus','bazaar'],
+ fields:KEYF('abuse.ch Auth-Key'),keyUrl:'https://auth.abuse.ch/',note:'The same free abuse.ch key as URLhaus and MalwareBazaar, so entering it once covers all three. The API only returns IOCs from the last six months; older ones are still on the website.',browser:'unknown',
  web:i=>'https://threatfox.abuse.ch/browse.php?search=ioc%3A'+encodeURIComponent(i.value),
  async lookup(i,k){
    const api=async b=>okJson(await http(this,'https://threatfox-api.abuse.ch/api/v1/',{method:'POST',headers:{'Auth-Key':k.api_key,'Content-Type':'application/json'},body:JSON.stringify(b)}));
@@ -3631,6 +3663,27 @@ const SOURCES=[
      malpedia:uniq(both.map(x=>x.malware_malpedia))[0]||null,comment:det&&det.comment?cap(det.comment,300):null,
      samples:more(samples.map(s=>s.sha256_hash||s.md5_hash).filter(Boolean),6),
      ioc_page:top&&top.id?'https://threatfox.abuse.ch/ioc/'+top.id+'/':null}});
+ }},
+{name:'bazaar',label:'MalwareBazaar',types:['md5','sha1','sha256'],weight:0.95,rate:[30,60],shares:['urlhaus','threatfox'],
+ fields:KEYF('abuse.ch Auth-Key'),keyUrl:'https://auth.abuse.ch/',note:'Known malware samples by file hash. The same free abuse.ch key as URLhaus and ThreatFox. A relay set up before this source was added needs the new Worker code.',browser:'unknown',
+ web:i=>i.type==='sha256'?'https://bazaar.abuse.ch/sample/'+i.value+'/':'https://bazaar.abuse.ch/browse.php?search='+encodeURIComponent(i.type+':'+i.value),
+ async lookup(i,k){
+   const r=await http(this,'https://mb-api.abuse.ch/api/v1/',{method:'POST',headers:{'Auth-Key':k.api_key,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({query:'get_info',hash:i.value}).toString()});
+   const b=await okJson(r),st=String(b.query_status||'');
+   if(st==='hash_not_found'||st==='no_results')return NOTFOUND('not in MalwareBazaar');
+   if(st!=='ok')return ERR('MalwareBazaar: '+(st||'no status'));
+   const s=(Array.isArray(b.data)?b.data:[]).find(x=>x&&typeof x==='object');if(!s)return NOTFOUND('not in MalwareBazaar');
+   const arr=v=>Array.isArray(v)?v:v&&typeof v==='object'?[v]:[];
+   const fam=cap(s.signature,120),kind=cap(s.file_type,120),tags=arr(s.tags).filter(t=>typeof t==='string');
+   const vendors=Array.isArray(s.vendor_intel)?s.vendor_intel.filter(x=>typeof x==='string'):Object.keys(s.vendor_intel||{});
+   const sign=arr(s.code_sign).filter(c=>c&&typeof c==='object');
+   const more1=s.first_seen?'first seen '+day(s.first_seen):tags.slice(0,3).join(', ');
+   return RES(true,{score:fam?90:75,summary:'malware sample: '+(fam||'family not named')+(kind?' ('+kind+')':'')+(more1?' · '+more1:''),
+     data:{signature:fam,file_name:s.file_name?cap(s.file_name,120):null,file_type:kind,size:s.file_size?fmtN(s.file_size)+' bytes':null,tags:more(tags,12),
+       first_seen:day(s.first_seen),last_seen:day(s.last_seen),delivery_method:s.delivery_method?cap(s.delivery_method,120):null,reporter:s.reporter,
+       signed_by:uniq(sign.map(c=>c.subject_cn)).slice(0,3),yara_rules:more(uniq(arr(s.yara_rules).map(y=>y&&y.rule_name)),8),sandboxes:more(vendors,10),
+       md5:s.md5_hash,sha1:s.sha1_hash,sha256:s.sha256_hash,imphash:s.imphash,tlsh:s.tlsh,
+       reference:/^[0-9a-f]{64}$/i.test(s.sha256_hash||'')?'https://bazaar.abuse.ch/sample/'+s.sha256_hash+'/':null}});
  }},
 {name:'greynoise',label:'GreyNoise',types:['ipv4'],weight:0.7,rate:[10,60],keyOptional:true,
  fields:KEYF('Optional: the community API works without one, at a lower quota',false),keyUrl:'https://viz.greynoise.io/signup',
@@ -3871,9 +3924,10 @@ function keysFor(name){
   return Object.assign({},l||{},s||{});
 }
 function keyOrigin(name){if(stGet('keys.'+name,null,'session'))return 'session';if(stGet('keys.'+name,null))return 'browser';return '';}
+function sharedKey(src){return (src.shares||[]).find(n=>keysFor(n).api_key);}   /* one abuse.ch key serves three sources */
 function credsFor(src){
   const c=keysFor(src.name);
-  if(src.shares&&!c.api_key){const o=keysFor(src.shares);if(o.api_key)c.api_key=o.api_key;}
+  if(!c.api_key){const n=sharedKey(src);if(n)c.api_key=keysFor(n).api_key;}
   return c;
 }
 function srcEnabled(src){const o=stGet('src.'+src.name,null);return o?o.enabled!==false:true;}
@@ -3965,7 +4019,7 @@ function evDetails(data){
 function evItem(n,s,io,key,openSet){
   const src=SRC[n];let link='';
   try{const u=src&&src.web?src.web.call(src,io):'';if(u)link=` <a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="cn">open</a>`;}catch(e){}
-  const head=s.ok?`<b>${esc(srcLabel(n))}</b> ${esc(s.summary||'')}${s.cached?' <span class="cn">(cached)</span>':''}${link}`
+  const head=s.ok?`<b>${esc(srcLabel(n))}</b> ${esc(s.summary||'')}${s.cached?' <span class="cn">(cached)</span>':''}${s.at?` <span class="cn">(from ${esc(String(s.at).slice(0,10))}, no newer answer)</span>`:''}${link}`
     :`<b>${esc(srcLabel(n))}</b> <span class="err">${esc(s.error||'error')}</span>${link}`;
   const det=s.ok?evDetails(s.data):'';
   if(!det)return `<li>${head}</li>`;
@@ -3980,7 +4034,7 @@ function evFromResult(r){
   const s=Object.values(r.sources||{});
   if(!s.length&&!r.allowlisted)return null;
   return {checked:r.checked||nowZ(),verdict:r.verdict,score:r.score,reasons:(r.reasons||[]).slice(0,12),
-    sources:s.map(x=>({n:x.provider,ok:!!x.ok,found:!!x.found,summary:cap(x.summary||'',400),error:x.error||null,data:x.data||{}}))};
+    sources:s.map(x=>({n:x.provider,ok:!!x.ok,found:!!x.found,score:Number.isFinite(x.score)?x.score:null,benign:!!x.benign,summary:cap(x.summary||'',400),error:x.error||null,data:x.data||{},...(x.at?{at:x.at}:{})}))};
 }
 /* plain-text form, for the Markdown export */
 function evText(v){
@@ -4058,9 +4112,9 @@ function rowOut(row){
     allowlisted:!!row.allow,reasons:rs,checked:row.checked,
     sources:Object.fromEntries(res.sort((x,y)=>srcIdx(x.provider)-srcIdx(y.provider)).map(r=>[r.provider,r]))};
 }
-async function runLookup(t){
+async function runLookup(t,fresh){   /* fresh: ask the source, whatever the cache says */
   const s=t.src,c=credsFor(s),cn=cacheName(s,c);
-  const hit=cacheGet(cn,t.row.ioc);if(hit)return hit;
+  const hit=!fresh&&cacheGet(cn,t.row.ioc);if(hit)return hit;
   await LIMITS.get(s.name).wait(w=>{RUN.waiting=s.label+' rate limit ('+s.rate[0]+' a minute), next in '+Math.ceil(w/1000)+' s';});
   RUN.waiting='';
   let r;
@@ -4070,8 +4124,18 @@ async function runLookup(t){
   cachePut(cn,t.row.ioc,r);
   return r;
 }
+async function runTasks(tasks,after,fresh){
+  const bySrc={};tasks.forEach(t=>(bySrc[t.src.name]=bySrc[t.src.name]||[]).push(t));
+  await Promise.all(Object.values(bySrc).map(async list=>{
+    /* two at a time per source, the limiter keeps the pace */
+    const q=list.slice();
+    const worker=async()=>{while(q.length&&!RUN.cancel){const t=q.shift();try{t.row.res[t.src.name]=await runLookup(t,fresh);}catch(e){if(e.kind==='cancel')break;t.row.res[t.src.name]=Object.assign({provider:t.src.name},ERR(e.message));}after(t);}};
+    await Promise.all([worker(),worker()]);
+  }));
+}
 async function trRun(list,prev){   /* list: indicators picked in the report review. prev: answers of an unfinished run, by type|value */
   if(TR.running){RUN.cancel=true;$('#tr-go').textContent='Stopping...';return;}
+  if(CK.running)return toast('A re-check is running in the tracker: stop it first');
   const text=$('#tr-in').value;if(!list&&!text.trim())return toast('Paste indicators first');
   const {iocs,rejected}=list?{iocs:list,rejected:[]}:tiParse(text);
   if(!list&&rejected.length>=8&&rejected.length>iocs.length&&rpOpen('This reads like a report: check the list first'))return;
@@ -4110,13 +4174,7 @@ async function trRun(list,prev){   /* list: indicators picked in the report revi
   const tick=()=>{prog.textContent='Lookup '+done+' of '+total+(RUN.waiting?' · waiting for '+RUN.waiting:'')+'. Free API tiers are rate limited, so long lists take a while.';};
   const timer=setInterval(tick,500);tick();
   let pending=false;const rerender=()=>{if(pending)return;pending=true;setTimeout(()=>{pending=false;if(TR.job===job)show();},250);};
-  const bySrc={};p.tasks.forEach(t=>(bySrc[t.src.name]=bySrc[t.src.name]||[]).push(t));
-  await Promise.all(Object.values(bySrc).map(async list=>{
-    /* two at a time per source, the limiter keeps the pace */
-    const q=list.slice();
-    const worker=async()=>{while(q.length&&!RUN.cancel){const t=q.shift();try{t.row.res[t.src.name]=await runLookup(t);}catch(e){if(e.kind==='cancel')break;t.row.res[t.src.name]=Object.assign({provider:t.src.name},ERR(e.message));}done++;rerender();}};
-    await Promise.all([worker(),worker()]);
-  }));
+  await runTasks(p.tasks,()=>{done++;rerender();});
   clearInterval(timer);
   TR.running=false;TR.job=null;
   show();trSourcesRender();
@@ -4257,7 +4315,7 @@ function seenHtml(type,value,now){
   const line=e=>{
     const was=e.verdict?(now&&now!==e.verdict?`<span class="chg">was ${esc(e.verdict)}${e.score!=null?' ('+(+e.score)+')':''}, now ${esc(now)}</span>`:'last verdict '+esc(e.verdict)+(e.score!=null?' ('+(+e.score)+')':'')):'no verdict stored';
     const c=String(e.context||'');
-    return `<div>${tlpBadge(e.tlp)} ${esc(e.date)} &middot; ${esc(e.source)||'no source'} &middot; ${was}${c?' &middot; '+esc(c.length>90?c.slice(0,90)+'...':c):''}</div>`;
+    return `<div>${e.status&&e.status!=='active'?`<b>Marked ${esc(TK_STATUS[e.status]||e.status).toLowerCase()}</b> &middot; `:''}${tlpBadge(e.tlp)} ${esc(e.date)} &middot; ${esc(e.source)||'no source'} &middot; ${was}${c?' &middot; '+esc(c.length>90?c.slice(0,90)+'...':c):''}</div>`;
   };
   const open=(q,label)=>`<button class="evtg" data-seen="${esc(q)}">${label} &#9656;</button>`;
   let h='';
@@ -4268,7 +4326,7 @@ function seenHtml(type,value,now){
 }
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-seen]');if(!b)return;
-  $('#tk-search').value=b.dataset.seen;$('#tk-filter').value='';go('tracker');
+  $('#tk-search').value=b.dataset.seen;$('#tk-filter').value='';$('#tk-status').value='';go('tracker');
   $('#tk-search').scrollIntoView({block:'center'});
 });
 
@@ -4424,7 +4482,7 @@ function ocEnrichment(f){
   const list=v=>(Array.isArray(v)?v.map(x=>x&&typeof x==='object'?x['']:x):typeof v==='string'?v.split(/,\s*/):[])
     .filter(x=>typeof x==='string'||typeof x==='number').map(x=>String(x).trim()).filter(x=>x&&!/^\(\+\d+ more\)$/.test(x));
   const out={asn:null,country:null,malware:[],labels:[],refs:[],resolves:[]},ip=f.type==='ipv4'||f.type==='ipv6';
-  const asn=dat('asn'),vt=dat('virustotal'),ab=dat('abuseipdb'),tf=dat('threatfox'),uh=dat('urlhaus');
+  const asn=dat('asn'),vt=dat('virustotal'),ab=dat('abuseipdb'),tf=dat('threatfox'),uh=dat('urlhaus'),mb=dat('bazaar');
   if(ip){
     const n=asn.asn||vt.asn;if(/^\d{1,10}$/.test(String(n)))out.asn=[+n,String(asn.holder||vt.as_owner||'').slice(0,120)];
     for(const c of [ab.country,vt.country,asn.country]){
@@ -4433,10 +4491,10 @@ function ocEnrichment(f){
     }
   }
   const uq=a=>[...new Set(a)];
-  out.malware=uq([...list(tf.malware),...(uh.signature?[String(uh.signature).trim()]:[]),...list(uh.families)]).filter(m=>m&&m.toLowerCase()!=='unknown family').slice(0,5);
+  out.malware=uq([...list(tf.malware),...[uh,mb].filter(x=>x.signature).map(x=>String(x.signature).trim()),...list(uh.families)]).filter(m=>m&&m.toLowerCase()!=='unknown family').slice(0,5);
   const lab=x=>x.trim().toLowerCase().replace(/[^a-z0-9._:+-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
-  out.labels=uq([...list(tf.tags),...list(tf.threat_types),...list(uh.tags),...(typeof uh.threat==='string'?[uh.threat]:[])].map(lab)).filter(Boolean).slice(0,10);
-  for(const [n,u] of [['ThreatFox',tf.reference||tf.ioc_page],['URLhaus',uh.reference]])if(typeof u==='string'&&u.startsWith('https://'))out.refs.push({source_name:n,url:u});
+  out.labels=uq([...list(tf.tags),...list(tf.threat_types),...list(uh.tags),...(typeof uh.threat==='string'?[uh.threat]:[]),...list(mb.tags)].map(lab)).filter(Boolean).slice(0,10);
+  for(const [n,u] of [['ThreatFox',tf.reference||tf.ioc_page],['URLhaus',uh.reference],['MalwareBazaar',mb.reference]])if(typeof u==='string'&&u.startsWith('https://'))out.refs.push({source_name:n,url:u});
   if(src('virustotal').found&&f.type!=='url')out.refs.push({source_name:'VirusTotal',url:'https://www.virustotal.com/gui/'+(ip?'ip-address':f.type==='domain'?'domain':'file')+'/'+f.ioc});
   for(const x of list(dat('pdns').examples).slice(0,10)){
     const c=tiClassify(x);if(!c||c.original!==c.value&&c.type==='url')continue;
@@ -4478,7 +4536,8 @@ async function ocBundle(findings,o){
     const m=await mark(lvl);let who=author;
     if(f.source)who=add({type:'identity',spec_version:'2.1',id:await id5('identity','source|'+f.source),created:ts,modified:ts,name:String(f.source).slice(0,200),identity_class:'organization'});
     const info=ocEnrichment(f);
-    const labels=[...new Set([verdict?'intelscope:'+verdict:'intelscope:tracked',...info.labels])];
+    const status=f.status||'active';
+    const labels=[...new Set([verdict?'intelscope:'+verdict:'intelscope:tracked',...(status==='false-positive'?['intelscope:false-positive']:[]),...info.labels])];
     const hk=OC_HASH[f.type];
     const ob=hk?{type:'file',id:await sco('file',{hashes:{[hk]:f.ioc}}),hashes:{[hk]:f.ioc}}:{type:OC_SCO[f.type],id:await sco(OC_SCO[f.type],{value:f.ioc}),value:f.ioc};
     Object.assign(ob,{spec_version:'2.1',object_marking_refs:m,x_opencti_created_by_ref:who,x_opencti_labels:labels});
@@ -4492,11 +4551,12 @@ async function ocBundle(findings,o){
         indicator_types:[verdict==='suspicious'?'anomalous-activity':'malicious-activity'],pattern:pat,pattern_type:'stix',pattern_version:'2.1',
         valid_from:f.date?f.date+'T00:00:00.000Z':ts,labels,object_marking_refs:m,
         x_opencti_main_observable_type:OC_TYPES[f.type],extensions:ocExtensions(f,false)};
+      if(status!=='active')ind.revoked=true;   /* tells a platform that already has this indicator to stop using it */
       if(OC_CONF[f.confidence])ind.confidence=OC_CONF[f.confidence];
       if(sc!==null)ind.x_opencti_score=sc;
       if(info.refs.length)ind.external_references=info.refs;
       const iid=add(ind);refs.push(iid);indIds.set(f.ioc,iid);await rel('based-on',iid,oid,m);
-      if(related)for(const n of info.malware){
+      if(related&&status!=='false-positive')for(const n of info.malware){
         const mid=add({type:'malware',spec_version:'2.1',id:await id5('malware',n.toLowerCase()),created_by_ref:who,created:ts,modified:ts,name:n.slice(0,120),is_family:true,object_marking_refs:m});
         refs.push(mid);await rel('indicates',iid,mid,m);
       }
@@ -4574,7 +4634,7 @@ async function ocBundle(findings,o){
   const list=[...objs.values()].sort((a,b)=>rank(a)-rank(b)||(a.type<b.type?-1:a.type>b.type?1:0)||(a.id<b.id?-1:a.id>b.id?1:0));
   return JSON.stringify({type:'bundle',id:await id5('bundle',[...objs.keys()].sort().join('|')),objects:list},null,2)+'\n';
 }
-function ocFromEntries(rows){return rows.map(e=>({ioc:e.ioc,type:e.type,verdict:(e.verdict==='malicious'||e.verdict==='suspicious')?e.verdict:'',score:e.score,reasons:[],tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date,observable_only:!!e.obs,
+function ocFromEntries(rows){return rows.map(e=>({ioc:e.ioc,type:e.type,verdict:(e.verdict==='malicious'||e.verdict==='suspicious')?e.verdict:'',score:e.score,reasons:[],tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date,status:e.status||'active',observable_only:!!e.obs,
   sources:Object.fromEntries(((e.evidence||{}).sources||[]).map(s=>[s.n,{ok:s.ok,found:s.found,data:s.data||{}}]))}));}
 /* ---- HTML report and Markdown table (ports of to_html and to_markdown in export.py) ---- */
 const REPORT_HTML=`<!doctype html>
@@ -4731,6 +4791,20 @@ function normConf(v){
   if(r&&!['low','medium','high'].includes(r))throw new Error("unknown confidence '"+v+"'");
   return r;
 }
+const TK_STATUS={active:'Active',revoked:'Revoked','false-positive':'False positive'};
+function normStatus(v){
+  let r=String(v||'').trim().toLowerCase().replace(/[\s_-]+/g,'-');
+  r=({fp:'false-positive',falsepositive:'false-positive',expired:'revoked'})[r]||r;
+  if(r&&!Object.hasOwn(TK_STATUS,r))throw new Error("unknown status '"+v+"'");
+  return r;
+}
+const normReview=v=>String(v||'').trim()?normDate(v):'';
+const tkStatus=e=>e.status||'active';
+const tkDue=e=>tkStatus(e)==='active'&&!!e.review&&e.review<=today();
+function tkSetVerdict(e,verdict,score){   /* remembers the verdict it replaces */
+  if(e.verdict&&verdict&&e.verdict!==verdict)e.prev={verdict:e.verdict,score:e.score==null?null:e.score,at:today()};
+  e.verdict=verdict;e.score=score==null?null:score;
+}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function normDate(v){
   const r=String(v||'').trim();if(!r)return today();
@@ -4745,17 +4819,18 @@ function cleanText(v,limit,label){
 const nowZ=()=>new Date().toISOString().replace(/\.\d{3}Z$/,'Z');
 function tkAddOne(doc,value,o){
   const i=tiClassify(value);if(!i)throw new Error('not a recognised indicator: '+String(value).slice(0,80));
-  const tlp=normTlp(o.tlp),conf=normConf(o.confidence),ctx=cleanText(o.context,2000,'context'),src=cleanText(o.source,200,'source'),when=normDate(o.date);
+  const tlp=normTlp(o.tlp),conf=normConf(o.confidence),ctx=cleanText(o.context,2000,'context'),src=cleanText(o.source,200,'source'),when=normDate(o.date),status=normStatus(o.status),review=normReview(o.review);
   const ex=doc.entries.find(e=>e.type===i.type&&e.ioc===i.value&&String(e.source||'').toLowerCase()===src.toLowerCase());
   if(ex){
     ex.tlp=tlp;if(conf)ex.confidence=conf;if(ctx)ex.context=ctx;if(o.date)ex.date=when;
     if(o.obs!==undefined)ex.obs=!!o.obs;
-    if(o.verdict){ex.verdict=o.verdict;ex.score=o.score;}if(o.evidence)ex.evidence=o.evidence;ex.updated=nowZ();return false;
+    if(status)ex.status=status;if(review)ex.review=review;
+    if(o.verdict)tkSetVerdict(ex,o.verdict,o.score);if(o.evidence)ex.evidence=o.evidence;ex.updated=nowZ();return false;
   }
   if(doc.entries.length>=50000)throw new Error('the tracker is full (50000 rows)');
   const n=nowZ();
   doc.entries.push({id:doc.next_id++,ioc:i.value,type:i.type,tlp,context:ctx,source:src,date:when,added:n,updated:n,
-    verdict:o.verdict||'',score:o.score==null?null:o.score,confidence:conf||'medium',obs:!!o.obs});
+    verdict:o.verdict||'',score:o.score==null?null:o.score,confidence:conf||'medium',obs:!!o.obs,status:status||'active',review});
   if(o.evidence)doc.entries[doc.entries.length-1].evidence=o.evidence;
   return true;
 }
@@ -4764,7 +4839,7 @@ function tkAddMany(items,o){
   items.forEach(it=>{
     try{const c=tkAddOne(doc,it.ioc,Object.assign({},o,{verdict:it.verdict||'',score:it.score,evidence:it.evidence||null,tlp:it.tlp!==undefined?it.tlp:o.tlp,
       context:it.context!==undefined?it.context:o.context,source:it.source!==undefined?it.source:o.source,date:it.date!==undefined?it.date:o.date,
-      confidence:it.confidence!==undefined?it.confidence:o.confidence}));c?added++:updated++;}
+      confidence:it.confidence!==undefined?it.confidence:o.confidence,status:it.status!==undefined?it.status:o.status,review:it.review!==undefined?it.review:o.review}));c?added++:updated++;}
     catch(e){rejected.push((it.row?'row '+it.row+': ':'')+e.message);}
   });
   tkSave(doc);return {added,updated,rejected};
@@ -4775,7 +4850,7 @@ function tkMdSplit(line){
 }
 function tkMdUnesc(c){const t=c.replace(/\\([\\|])/g,'$1').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim();return t==='-'?'':t;}
 function tkParseMd(text){
-  const AL={ioc:'ioc',indicator:'ioc',value:'ioc',tlp:'tlp',confidence:'confidence',source:'source',date:'date',context:'context',notes:'context',note:'context',description:'context'};
+  const AL={ioc:'ioc',indicator:'ioc',value:'ioc',tlp:'tlp',confidence:'confidence',source:'source',date:'date',context:'context',notes:'context',note:'context',description:'context',status:'status','review by':'review',review:'review','review date':'review'};
   const rows=[];let cols=null;
   String(text).split(/\r?\n/).forEach(line=>{
     if(!line.trim().startsWith('|')){cols=null;return;}
@@ -4800,9 +4875,11 @@ function tkToMd(entries,defanged,maxTlp,withEv){
     L.push('> **TLP:'+top+'**: handle this whole file at the highest label it contains.');
     L.push('> '+plural(rows.length,'row')+' ('+mix+'). Exported '+today()+' by IntelScope '+APP_VERSION+'.'+(maxTlp?' Only rows up to TLP:'+normTlp(maxTlp)+'.':''));
     L.push('>');L.push(defanged?'> Indicators are defanged.':'> Indicators are live: do not click.');
-    L.push('','| IOC | Type | TLP | Confidence | Source | Date | Context |','|---|---|---|---|---|---|---|');
+    const extra=rows.some(e=>tkStatus(e)!=='active'||e.review);   /* two more columns, only when used */
+    const head=['IOC','Type','TLP','Confidence','Source','Date',...(extra?['Status','Review by']:[]),'Context'];
+    L.push('','| '+head.join(' | ')+' |','|'+'---|'.repeat(head.length));
     rows.forEach(e=>{const v=defanged?tkDefang(e.ioc):e.ioc;
-      L.push('| '+['`'+v.replace(/`/g,'%60')+'`',e.type,e.tlp,e.confidence||'-',cell(e.source),e.date,cell(e.context)].join(' | ')+' |');});
+      L.push('| '+['`'+v.replace(/`/g,'%60')+'`',e.type,e.tlp,e.confidence||'-',cell(e.source),e.date,...(extra?[tkStatus(e),e.review||'-']:[]),cell(e.context)].join(' | ')+' |');});
     if(withEv)tkMdEvidence(L,rows,defanged);
   }else L.push('> Exported '+today()+' by IntelScope '+APP_VERSION+'.','','No indicators tracked yet.');
   return L.join('\n')+'\n';
@@ -4843,10 +4920,11 @@ function tkMode(){
 }
 function tkLoad(){tkMode();tkRender();ocRender();}
 function tkShown(){
-  const q=$('#tk-search').value.trim().toLowerCase(),f=$('#tk-filter').value;
+  const q=$('#tk-search').value.trim().toLowerCase(),f=$('#tk-filter').value,st=$('#tk-status').value;
+  const hasSt=e=>!st||(st==='due'?tkDue(e):st==='changed'?!!e.prev:tkStatus(e)===st);
   const evs=e=>e.evidence?(e.evidence.sources||[]).map(s=>s.summary||'').join(' '):'';
-  return TK.entries.filter(e=>(!f||e.tlp===f)&&(!q||(e.ioc+' '+e.source+' '+e.context+' '+evs(e)).toLowerCase().includes(q)))
-    .sort((a,b)=>(b.date.localeCompare(a.date))||(b.id-a.id));
+  return TK.entries.filter(e=>(!f||e.tlp===f)&&hasSt(e)&&(!q||(e.ioc+' '+e.source+' '+e.context+' '+evs(e)).toLowerCase().includes(q)))
+    .sort((a,b)=>(st==='changed'?String(b.prev.at).localeCompare(String(a.prev.at)):0)||(b.date.localeCompare(a.date))||(b.id-a.id));
 }
 function tkEvSummary(ev){
   const s=ev.sources||[];const hit=s.filter(x=>x.ok&&x.found).map(x=>srcLabel(x.n));
@@ -4859,31 +4937,36 @@ function tkEvRow(e){
   if(!items.length)(ev.reasons||[]).slice(0,3).forEach(x=>items.push(`<li>${esc(x)}</li>`));
   (ev.reasons||[]).filter(x=>String(x).startsWith('conflict:')).forEach(x=>items.push(`<li class="err">${esc(x)}</li>`));
   const when=String(ev.checked||'').replace('T',' ').replace(/:\d\dZ$|Z$/,' UTC');
-  return `<tr class="evrow" data-id="${+e.id}"><td colspan="8"><div class="evhead mut"><span>Evidence from triage${when?', checked '+esc(when):''}${ev.verdict?' · verdict '+esc(ev.verdict)+(ev.score!=null?' ('+(+ev.score)+')':''):''}</span>
+  return `<tr class="evrow" data-id="${+e.id}"><td colspan="9"><div class="evhead mut"><span>Evidence from triage${when?', checked '+esc(when):''}${ev.verdict?' · verdict '+esc(ev.verdict)+(ev.score!=null?' ('+(+ev.score)+')':''):''}</span>
     <button class="btn sm" data-act="evdel" title="Delete the stored evidence of this row, keep the row">${TK.armed==='ev'+e.id?'Sure?':'Remove evidence'}</button></div><ul class="ev">${items.join('')}</ul></td></tr>`;
 }
 function tkRender(){
   const all=TK.entries,rows=tkShown();
   $('#tk-count').textContent=all.length?(rows.length===all.length?all.length+' rows':rows.length+' of '+all.length+' rows'):'';
+  const due=all.filter(tkDue).length;
+  $('#tk-due').hidden=!due;$('#tk-due').textContent=due+' due for review';
+  $('#tk-recheck').disabled=!all.length;
   const withEv=rows.filter(e=>e.evidence);
   const eb=$('#tk-evall');eb.disabled=!withEv.length;
   eb.textContent=withEv.length&&withEv.every(e=>TK.open.has(e.id))?'Collapse all evidence':'Expand all evidence';
   $('#tk-table').querySelector('tbody').innerHTML=rows.map(e=>{
     if(TK.editing===e.id)return `<tr data-id="${+e.id}"><td style="color:var(--paper)">${esc(e.ioc)}</td><td class="mut">${esc(e.type)}<select class="t ed-as" aria-label="Create in OpenCTI as"><option value="ind"${e.obs?'':' selected'}>Indicator</option><option value="obs"${e.obs?' selected':''}>Observable only</option></select></td>
-      <td>${tlpSelect('ed-tlp',e.tlp)}</td><td>${confSelect('ed-conf',e.confidence||'medium')}</td><td><input class="t ed-source" maxlength="200" value="${esc(e.source)}"></td>
+      <td>${tlpSelect('ed-tlp',e.tlp)}</td><td>${confSelect('ed-conf',e.confidence||'medium')}</td><td>${stSelect('ed-status',tkStatus(e))}<input class="t ed-review" type="date" aria-label="Review by" title="Review by" value="${esc(e.review||'')}"></td><td><input class="t ed-source" maxlength="200" value="${esc(e.source)}"></td>
       <td><input class="t ed-date" type="date" value="${esc(e.date)}"></td><td><input class="t ed-context" maxlength="2000" value="${esc(e.context)}"></td>
       <td style="white-space:nowrap"><button class="btn sm p" data-act="save">Save</button> <button class="btn sm" data-act="cancel">Cancel</button></td></tr>`;
-    const verdict=(e.verdict?`<div class="mut" style="font-size:10.5px">triage: ${esc(e.verdict)}${e.score!=null?' ('+(+e.score)+')':''}</div>`:'')+(e.obs?'<div class="mut" style="font-size:10.5px">OpenCTI: observable only</div>':'');
+    const verdict=(e.verdict?`<div class="mut" style="font-size:10.5px">triage: ${esc(e.verdict)}${e.score!=null?' ('+(+e.score)+')':''}${e.prev?` <span class="chg">was ${esc(e.prev.verdict)}${e.prev.score!=null?' ('+(+e.prev.score)+')':''} until ${esc(e.prev.at)}</span>`:''}</div>`:'')+(e.obs?'<div class="mut" style="font-size:10.5px">OpenCTI: observable only</div>':'');
     const open=!!e.evidence&&TK.open.has(e.id);
     const tg=e.evidence?`<button class="evtg" data-act="ev" aria-expanded="${open}">${open?'&#9662;':'&#9656;'} Evidence: ${esc(tkEvSummary(e.evidence))}</button>`:'';
-    return `<tr data-id="${+e.id}"${open?' class="evopen"':''}><td style="color:var(--paper)">${esc(e.ioc)}${verdict}${tg}</td>
+    return `<tr data-id="${+e.id}" class="${open?'evopen ':''}${tkStatus(e)==='active'?'':'closed'}"><td style="color:var(--paper)">${esc(e.ioc)}${verdict}${tg}</td>
       <td class="mut" style="text-transform:uppercase;letter-spacing:.1em;font-size:10px;white-space:nowrap">${esc(e.type)}</td><td>${tlpBadge(e.tlp)}</td><td>${confBadge(e.confidence)}</td>
+      <td>${stSelect('tkst',tkStatus(e))}${e.review?`<div class="${tkDue(e)?'due':'mut'}" style="font-size:10.5px;white-space:nowrap">${tkDue(e)?'review due':'review by'} ${esc(e.review)}</div>`:''}</td>
       <td>${esc(e.source)||'<span class="mut">-</span>'}</td><td style="white-space:nowrap">${esc(e.date)}</td>
       <td class="ctx">${esc(e.context)||'<span class="mut">-</span>'}</td>
       <td style="white-space:nowrap"><button class="btn sm" data-act="edit">Edit</button> <button class="btn sm" data-act="del">${TK.armed===e.id?'Sure?':'Delete'}</button></td></tr>`
       +(open?tkEvRow(e):'');
-  }).join('')||`<tr><td colspan="8" class="mut">${all.length?'No row matches.':'Nothing tracked yet. Add indicators above, or press Track on a triage result.'}</td></tr>`;
+  }).join('')||`<tr><td colspan="9" class="mut">${all.length?'No row matches.':'Nothing tracked yet. Add indicators above, or press Track on a triage result.'}</td></tr>`;
 }
+function stSelect(cls,val){return `<select class="t ${cls}" aria-label="Status">${Object.entries(TK_STATUS).map(([k,l])=>`<option value="${k}"${k===val?' selected':''}>${l}</option>`).join('')}</select>`;}
 function tkImport(markdown){
   const rows=tkParseMd(markdown);
   if(!rows.length){const m='No table with an IOC column found (expected columns like IOC | Type | TLP | Confidence | Source | Date | Context)';toast('No IOC table found');$('#tk-msg').textContent=m;return;}
@@ -4903,7 +4986,7 @@ function tkAdd(){
   const {iocs,rejected}=tiParse(text);
   try{
     const j=tkAddMany(iocs.map(i=>Object.assign({ioc:i.value},known[i.value]||{})),
-      {tlp:$('#tk-tlp').value,confidence:$('#tk-conf').value,context:$('#tk-context').value,source:$('#tk-source').value,date:$('#tk-date').value,obs:$('#tk-as').value==='obs'});
+      {tlp:$('#tk-tlp').value,confidence:$('#tk-conf').value,context:$('#tk-context').value,source:$('#tk-source').value,date:$('#tk-date').value,review:$('#tk-review').value,obs:$('#tk-as').value==='obs'});
     const sk=rejected.length+j.rejected.length;
     toast(j.added+' added, '+j.updated+' updated'+(sk?', '+sk+' skipped':''));
     $('#tk-msg').textContent=j.rejected.length?j.rejected.slice(0,4).join('; '):'';
@@ -4937,6 +5020,15 @@ function tkWire(){
   $('#tk-ev').value=CFG.tkEvidence==='0'?'0':'1';
   $('#tk-ev').addEventListener('change',()=>{CFG.tkEvidence=$('#tk-ev').value;cfgSave();});
   $('#tk-filter').addEventListener('change',tkRender);
+  $('#tk-status').addEventListener('change',tkRender);
+  $('#tk-due').addEventListener('click',()=>{$('#tk-status').value='due';$('#tk-search').value='';$('#tk-filter').value='';tkRender();});
+  $('#tk-table').addEventListener('change',ev=>{
+    if(!ev.target.matches('.tkst'))return;
+    const id=+ev.target.closest('tr').dataset.id,doc=tkDoc(),e=doc.entries.find(x=>x.id===id);
+    try{if(!e)throw new Error('row is gone');e.status=normStatus(ev.target.value)||'active';e.updated=nowZ();tkSave(doc);toast('Marked '+TK_STATUS[e.status].toLowerCase());}catch(err){toast(err.message);}
+    tkRender();
+  });
+  ckWire();
   $('#ts-tlp').innerHTML=TK.tlp.map(x=>`<option${x==='AMBER'?' selected':''}>${esc(x)}</option>`).join('');
   $('#ts-date').value=today();
   $('#ts-open').addEventListener('click',()=>go('tracker'));
@@ -4946,7 +5038,7 @@ function tkWire(){
     if(!rows.length)return toast($('#ts-scope').value==='bad'?'No malicious or suspicious results shown':'Nothing to add');
     try{
       const j=tkAddMany(rows.map(r=>({ioc:r.ioc,verdict:Object.keys(r.sources||{}).length?r.verdict:'',score:Object.keys(r.sources||{}).length?r.score:null,evidence:evFromResult(r)})),
-        {tlp:$('#ts-tlp').value,confidence:$('#ts-conf').value,context:$('#ts-context').value,source:$('#ts-source').value,date:$('#ts-date').value});
+        {tlp:$('#ts-tlp').value,confidence:$('#ts-conf').value,context:$('#ts-context').value,source:$('#ts-source').value,date:$('#ts-date').value,review:$('#ts-review').value});
       toast(j.added+' added, '+j.updated+' updated in the IOC list');tkRender();trRender();
     }catch(e){toast(e.message);}
   });
@@ -4967,7 +5059,7 @@ function tkWire(){
         const doc=tkDoc();const e=doc.entries.find(x=>x.id===id);if(!e)throw new Error('row is gone');
         const src=cleanText($('.ed-source',tr).value,200,'source');
         if(doc.entries.some(o=>o!==e&&o.type===e.type&&o.ioc===e.ioc&&String(o.source||'').toLowerCase()===src.toLowerCase()))throw new Error('that indicator already has a row for that source');
-        e.tlp=normTlp($('.ed-tlp',tr).value);e.confidence=normConf($('.ed-conf',tr).value)||'medium';e.source=src;
+        e.tlp=normTlp($('.ed-tlp',tr).value);e.confidence=normConf($('.ed-conf',tr).value)||'medium';e.status=normStatus($('.ed-status',tr).value)||'active';e.review=normReview($('.ed-review',tr).value);e.source=src;
         e.obs=$('.ed-as',tr).value==='obs';e.date=normDate($('.ed-date',tr).value);e.context=cleanText($('.ed-context',tr).value,2000,'context');e.updated=nowZ();
         tkSave(doc);TK.editing=null;tkRender();toast('Saved');
       }catch(err){toast(err.message);}
@@ -4976,6 +5068,95 @@ function tkWire(){
       const doc=tkDoc();doc.entries=doc.entries.filter(x=>x.id!==id);tkSave(doc);TK.armed=null;tkRender();toast('Deleted');
     }
   });
+}
+
+/* ---------------- re-check tracked indicators ----------------
+   Asks the sources again (never the cache) and keeps the verdict it replaces. */
+const CK={running:false};
+const CK_DAY=86400000;
+function ckPlan(){
+  const shown=tkShown().filter(e=>tkStatus(e)==='active'),strict=e=>TLP_RANK[e.tlp]>=TLP_RANK['AMBER+STRICT'];
+  const recent=e=>{const t=tparse((e.evidence||{}).checked);return !isNaN(t)&&Date.now()-t<CK_DAY;};
+  const send=$('#ck-strict').checked?shown:shown.filter(e=>!strict(e)),due=$('#ck-recent').checked?send.filter(e=>!recent(e)):send;
+  const uniqIoc=new Map(due.map(e=>[e.type+'|'+e.ioc,{value:e.ioc,type:e.type,original:e.ioc}]));
+  const p=plan([...uniqIoc.values()]);
+  return Object.assign(p,{shown:shown.length,strict:shown.length-send.length,recent:send.length-due.length,allowed:p.rows.filter(r=>r.allow).length});
+}
+function ckShow(){
+  const p=ckPlan(),n=p.rows.length-p.allowed,per={};
+  p.tasks.forEach(t=>{per[t.src.name]=(per[t.src.name]||0)+1;});
+  const slow=Object.entries(per).map(([k,c])=>[Math.floor((c-1)/SRC[k].rate[0])*SRC[k].rate[1]/60,k]).sort((a,b)=>b[0]-a[0])[0];
+  const left=[[p.strict,'left out for their TLP'],[p.recent,'checked in the last 24 hours'],[p.allowed,'on the allowlist']].filter(x=>x[0]).map(x=>x[0]+' '+x[1]);
+  $('#ck-sum').textContent=(p.shown?'':'No active row is shown. ')+plural(n,'indicator')+' to look up, from the active rows shown below: '+plural(p.tasks.length,'lookup')+
+    (p.tasks.length?' at '+Object.keys(per).map(srcLabel).join(', '):'')+'.'+(slow&&slow[0]>=1?' Takes about '+plural(Math.ceil(slow[0]),'minute')+', because '+srcLabel(slow[1])+' allows '+SRC[slow[1]].rate[0]+' a minute.':'')+
+    (left.length?' Not included: '+left.join(', ')+'.':'')+(p.ready.length?'':' No source is ready: add keys or turn on sources under API keys.');
+  $('#ck-go').disabled=!p.tasks.length&&!CK.running;
+}
+/* A source that gave no answer this time (no key on this laptop, quota used up) keeps its earlier one, or a
+   verdict would drop only because nobody asked. */
+function ckAssess(old,row){
+  const now=Object.values(row.res),ok=now.filter(r=>r.ok);if(!ok.length)return null;
+  const have=new Set(ok.map(r=>r.provider)),kept=((old&&old.sources)||[]).filter(s=>s.ok&&!have.has(s.n)).map(s=>({provider:s.n,ok:true,found:!!s.found,
+    score:Number.isFinite(s.score)?s.score:null,benign:!!s.benign,summary:s.summary||'',data:s.data||{},error:null,at:s.at||old.checked||'',legacy:!!s.found&&!('score' in s)}));
+  const keptN=new Set(kept.map(r=>r.provider)),all=ok.concat(kept,now.filter(r=>!r.ok&&!keptN.has(r.provider))).sort((a,b)=>srcIdx(a.provider)-srcIdx(b.provider));
+  const [score,verdict,reasons]=assess(all,null);
+  return {score,verdict,reasons,sources:all,gap:kept.filter(r=>r.legacy).map(r=>r.provider)};
+}
+async function ckRun(){
+  if(CK.running){RUN.cancel=true;$('#ck-go').textContent='Stopping...';return;}
+  if(DEMO)return toast('Demo mode makes no lookups');
+  if(TR.running)return toast('A triage is running: stop it first');
+  const p=ckPlan();if(!p.tasks.length)return ckShow();
+  const out={checked:0,failed:[],changed:[],first:[],kept:[]};
+  p.rows.forEach(r=>{r.left=0;});p.tasks.forEach(t=>{t.row.left++;});
+  CK.running=true;RUN.cancel=false;RUN.waiting='';ASNCACHE=null;
+  const btn=$('#ck-go'),prog=$('#ck-prog');btn.textContent='Stop';btn.classList.remove('p');$('#ck-out').innerHTML='';
+  $('#ck-recent').disabled=$('#ck-strict').disabled=true;
+  let done=0,ready=[],broken='';const total=p.tasks.length;
+  const save=()=>{
+    if(!ready.length)return;
+    const batch=ready;ready=[];const doc=tkDoc();
+    batch.forEach(row=>{
+      const rows=doc.entries.filter(e=>e.type===row.ioc.type&&e.ioc===row.ioc.value&&tkStatus(e)==='active'),said={};
+      if(!rows.length)return;   /* deleted or closed meanwhile */
+      rows.forEach(e=>{
+        const a=ckAssess(e.evidence,row);if(!a)return;
+        const was=e.verdict,line={ioc:e.ioc,was,wasScore:e.score,now:a.verdict,score:a.score,why:a.reasons[0]||'',gap:a.gap};
+        const hold=a.gap.length>0&&!!was&&VRANK[a.verdict]<VRANK[was];   /* older rows did not store scores: do not lower those on a guess */
+        const ev=evFromResult({sources:a.sources,verdict:hold?was:a.verdict,score:hold?e.score:a.score,reasons:a.reasons,checked:nowZ()});
+        ev.sources.forEach(x=>{if(a.gap.includes(x.n)){delete x.score;delete x.benign;}});
+        if(!hold)tkSetVerdict(e,a.verdict,a.score);
+        e.evidence=ev;e.updated=nowZ();
+        said[hold?'kept':!was?'first':was!==a.verdict?'changed':'same']=line;
+      });
+      if(!Object.keys(said).length){out.failed.push(row.ioc.value);return;}
+      out.checked++;const k=['changed','kept','first'].find(x=>said[x]);if(k)out[k].push(said[k]);
+    });
+    try{tkSave(doc);}catch(e){broken=e.message;RUN.cancel=true;}
+  };
+  const tick=()=>{prog.textContent='Lookup '+done+' of '+total+(RUN.waiting?' · waiting for '+RUN.waiting:'')+'. Finished indicators are saved as they come in.';};
+  const timer=setInterval(()=>{save();tick();},1000);tick();
+  await runTasks(p.tasks,t=>{done++;if(!--t.row.left)ready.push(t.row);},true);
+  clearInterval(timer);save();
+  CK.running=false;btn.textContent='Start re-check';btn.classList.add('p');$('#ck-recent').disabled=$('#ck-strict').disabled=false;
+  const order=(a,b)=>VRANK[b.now]-VRANK[a.now]||b.score-a.score;
+  out.changed.sort(order);out.first.sort(order);
+  prog.textContent=(broken?'Stopped: '+broken+'. ':done<total?'Stopped. ':'')+plural(out.checked,'indicator')+' checked, '+plural(out.changed.length,'verdict')+' changed.'+
+    (out.failed.length?' '+out.failed.length+' could not be checked, no source answered: '+out.failed.slice(0,5).join(', ')+(out.failed.length>5?' ...':'')+'.':'');
+  const v=(x,s)=>esc(x)+(s!=null?' ('+(+s)+')':'');
+  const line=(x,mid,why)=>`<div class="ckrow v-${esc(x.now)}"><b>${esc(x.ioc)}</b> ${mid}<div class="mut">${esc(why)}</div><button class="evtg" data-seen="${esc(x.ioc)}">Open in tracker &#9656;</button></div>`;
+  $('#ck-out').innerHTML=(out.changed.length?'<h4>Verdict changed</h4>'+out.changed.map(x=>line(x,v(x.was,x.wasScore)+' &rarr; <span class="chg">'+v(x.now,x.score)+'</span>',x.why)).join(''):'')+
+    (out.first.length?'<h4>First verdict</h4>'+out.first.map(x=>line(x,'<span class="chg">'+v(x.now,x.score)+'</span>',x.why)).join(''):'')+
+    (out.kept.length?'<h4>Verdict kept</h4>'+out.kept.map(x=>line({...x,now:x.was},v(x.was,x.wasScore),'No newer answer from '+x.gap.map(srcLabel).join(', ')+', and the other sources alone would give '+x.now+'.')).join(''):'');
+  if(TK.editing===null)tkRender();   /* do not throw away a row that is being edited */
+  ckShow();trRender();
+}
+function ckWire(){
+  $('#tk-recheck').addEventListener('click',()=>{const c=$('#ck-card');c.hidden=false;if(!CK.running){$('#ck-prog').textContent='';$('#ck-out').innerHTML='';ckShow();}c.scrollIntoView({block:'center'});});
+  $('#ck-close').addEventListener('click',()=>{if(CK.running)return toast('Stop the re-check first');$('#ck-card').hidden=true;});
+  $('#ck-go').addEventListener('click',ckRun);
+  ['#ck-recent','#ck-strict'].forEach(s=>$(s).addEventListener('change',ckShow));
+  ['#tk-search','#tk-filter','#tk-status'].forEach(s=>$(s).addEventListener('input',()=>{if(!$('#ck-card').hidden&&!CK.running)ckShow();}));
 }
 
 /* ==================== OpenCTI objects and relationships (editor) ==================== */
@@ -5101,7 +5282,7 @@ const RELAY_CODE=`// IntelScope relay: a tiny Cloudflare Worker that lets this p
 // Cloudflare dashboard > Workers & Pages > Create > Worker > Edit code > paste this > Deploy.
 // Then Settings > Variables and secrets > add a secret named TOKEN, and put the same value in IntelScope.
 // Required: without TOKEN the Worker refuses every request.
-const ALLOW = ["www.virustotal.com","api.abuseipdb.com","urlhaus-api.abuse.ch","threatfox-api.abuse.ch",
+const ALLOW = ["www.virustotal.com","api.abuseipdb.com","urlhaus-api.abuse.ch","threatfox-api.abuse.ch","mb-api.abuse.ch",
   "api.greynoise.io","internetdb.shodan.io","api.platform.censys.io","search.censys.io","urlscan.io",
   "rdap.org","api.mnemonic.no","stat.ripe.net","www.spamhaus.org"];
   // add your own OpenCTI host here if you use it
@@ -5158,7 +5339,7 @@ function ksRender(){
   const cards=SOURCES.map(s=>{
     const c=keysFor(s.name),org=keyOrigin(s.name),en=srcEnabled(s),cf=srcConfigured(s);
     const bn=BROWSER_NOTE[s.browser]||BROWSER_NOTE.unknown;
-    const shared=s.shares&&!c.api_key&&keysFor(s.shares).api_key?`<div class="hint">Using the key saved for ${esc(srcLabel(s.shares))}.</div>`:'';
+    const shared=!c.api_key&&sharedKey(s)?`<div class="hint">Using the key saved for ${esc(srcLabel(sharedKey(s)))}.</div>`:'';
     return `<div class="card" data-p="${esc(s.name)}">
     <h3><span class="dot"></span>${esc(s.label)} <span class="src ${en&&cf?'ready':'nokey'}">${!en?'off':cf?'ready':'no key'}</span></h3>
     <p class="note">${esc(s.note||'')} Looks up: ${esc(s.types.join(', '))}.${s.keyUrl?` <a href="${esc(s.keyUrl)}" target="_blank" rel="noopener noreferrer">Get a key</a>`:''}</p>
@@ -5292,7 +5473,7 @@ function cleanTracker(d){
     try{
       const ev=e.evidence&&Array.isArray(e.evidence.sources)?Object.assign({},e.evidence,{sources:e.evidence.sources.filter(s=>s&&typeof s==='object'&&typeof s.n==='string'),
         reasons:Array.isArray(e.evidence.reasons)?e.evidence.reasons.map(String):[],score:e.evidence.score==null?null:+e.evidence.score||0}):null;
-      tkAddOne(doc,e.ioc,{tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date,obs:!!e.obs,
+      tkAddOne(doc,e.ioc,{status:e.status,review:e.review,tlp:e.tlp,confidence:e.confidence,context:e.context,source:e.source,date:e.date,obs:!!e.obs,
         verdict:VERDICTS.includes(e.verdict)?e.verdict:'',score:Number.isFinite(e.score)?e.score:null,evidence:ev});
     }catch(x){continue;}
     if(doc.entries.length===n)continue;
@@ -5300,6 +5481,7 @@ function cleanTracker(d){
     if(Number.isInteger(e.id)&&e.id>0&&!ids.has(e.id))row.id=e.id;
     while(ids.has(row.id))row.id++;
     ids.add(row.id);doc.next_id=Math.max(doc.next_id,row.id+1);
+    if(e.prev&&VERDICTS.includes(e.prev.verdict))row.prev={verdict:e.prev.verdict,score:Number.isFinite(e.prev.score)?e.prev.score:null,at:/^\d{4}-\d\d-\d\d$/.test(e.prev.at)?e.prev.at:''};
     for(const k of ['added','updated'])if(/^[\dTZ:.-]{10,30}$/.test(e[k]||''))row[k]=e[k];
   }
   return doc;

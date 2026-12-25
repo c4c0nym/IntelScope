@@ -80,7 +80,7 @@ the file that defines its host.
 
 - **Sources that need a key** run only when the key is set (base.py; the server enriches
   only with `configured` providers, server.py): VirusTotal (virustotal.py), AbuseIPDB
-  (abuseipdb.py), URLhaus (urlhaus.py, POST), ThreatFox (threatfox.py, POST), Censys
+  (abuseipdb.py), URLhaus (urlhaus.py, POST), ThreatFox (threatfox.py, POST), MalwareBazaar (bazaar.py, POST), Censys
   (censys.py), OpenCTI (opencti.py, POST, to the user-set URL in opencti.py).
 - **Sources that need no key are always active** (`key_required = False`): GreyNoise
   (greynoise.py), Shodan InternetDB (shodan.py), RDAP at rdap.org (rdap.py), passive DNS at api.mnemonic.no (pdns.py), urlscan.io search (urlscan.py; search is a GET, and no code path submits a scan).
@@ -116,6 +116,8 @@ downloadable STIX file can include evidence that the direct write omits.
   page warns that saved keys are plain text in the browser profile (dashboard.html).
 - **Triage in progress:** the pasted text and the results are kept in `sessionStorage`, so they survive a reload and
   go when the tab closes. **Clear** and **Forget everything** remove them. They are not part of a backup.
+- **Re-check:** sends tracked indicators to the ready sources again, after a summary and a click. Rows marked
+  TLP:AMBER+STRICT or TLP:RED are left out unless the user ticks the box to include them.
 - **Where keys go:** only to their own source, or to a relay URL the user configures
   (dashboard.html). The bundled relay code is a Cloudflare Worker that refuses every request without its `TOKEN`; the user deploys it
   (dashboard.html). Keys and indicators pass through that Worker, so it must be

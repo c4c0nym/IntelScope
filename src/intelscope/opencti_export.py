@@ -190,8 +190,8 @@ def _enrichment(f: dict[str, Any]) -> dict[str, Any]:
             if country_name(code):
                 out["country"] = str(code).upper()
                 break
-    tf, uh = _data(f, "threatfox"), _data(f, "urlhaus")
-    families = [*(tf.get("malware") or []), *([uh["signature"]] if uh.get("signature") else [])]
+    tf, uh, mb = _data(f, "threatfox"), _data(f, "urlhaus"), _data(f, "bazaar")
+    families = [*(tf.get("malware") or []), *(x["signature"] for x in (uh, mb) if x.get("signature"))]
     out["malware"] = [
         m for m in dict.fromkeys(str(x).strip() for x in families) if m and m.lower() != "unknown family"
     ][:5]
@@ -204,11 +204,13 @@ def _enrichment(f: dict[str, Any]) -> dict[str, Any]:
                 *(tf.get("threat_types") or []),
                 *(uh.get("tags") or []),
                 *([uh["threat"]] if isinstance(uh.get("threat"), str) else []),
+                *(mb.get("tags") or []),
             ]
         )
         if lab
     ][:MAX_LABELS]
-    for name, url in (("ThreatFox", tf.get("reference")), ("URLhaus", uh.get("reference"))):
+    links = (("ThreatFox", tf), ("URLhaus", uh), ("MalwareBazaar", mb))
+    for name, url in ((label, found.get("reference")) for label, found in links):
         if isinstance(url, str) and url.startswith("https://"):
             out["refs"].append({"source_name": name, "url": url})
     if (f.get("sources") or {}).get("virustotal", {}).get("found") and ioc_type != "url":
@@ -265,7 +267,7 @@ def to_opencti(
         for key, val in (meta or {}).items():
             if val and not f.get(key):
                 f[key] = val
-        verdict = f.get("verdict") or ""
+        verdict, status = f.get("verdict") or "", f.get("status") or "active"
         if verdict == "benign" or f.get("allowlisted") or f["type"] not in OPENCTI_TYPES:
             continue
         level = _tlp(f["tlp"]) if f.get("tlp") else default_tlp
@@ -285,7 +287,11 @@ def to_opencti(
             who = b.add(org)
         info = _enrichment(f)
         labels = list(
-            dict.fromkeys([f"intelscope:{verdict}" if verdict else "intelscope:tracked", *info["labels"]])
+            dict.fromkeys([
+                f"intelscope:{verdict}" if verdict else "intelscope:tracked",
+                *(["intelscope:false-positive"] if status == "false-positive" else []),
+                *info["labels"],
+            ])
         )
         obs = _observable(ioc_type, value, marks, b.ts, who)
         obs["x_opencti_labels"] = labels
@@ -319,6 +325,8 @@ def to_opencti(
                 "x_opencti_main_observable_type": OPENCTI_TYPES[ioc_type],
                 "extensions": opencti_extensions(ioc_type, score, create_observables=False),
             }
+            if status != "active":  # tells a platform that already has this indicator to stop using it
+                ind["revoked"] = True
             if f.get("confidence") in CONFIDENCE:
                 ind["confidence"] = CONFIDENCE[f["confidence"]]
             if isinstance(score, int):
@@ -328,7 +336,7 @@ def to_opencti(
             ind_id = b.add(ind)
             refs.append(ind_id)
             b.rel("based-on", ind_id, obs_id, marks)
-            if related:
+            if related and status != "false-positive":
                 for name in info["malware"]:
                     mal = {
                         "type": "malware",
@@ -439,6 +447,7 @@ def findings_from_tracker(rows: Iterable[Any]) -> list[dict[str, Any]]:
                 "context": r.context,
                 "source": r.source,
                 "date": r.date,
+                "status": r.status,
             }
         )
     return out
