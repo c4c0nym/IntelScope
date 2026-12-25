@@ -100,8 +100,10 @@ def test_api_keys_is_in_view_on_a_laptop(page):  # noqa: F811
     page.goto(PAGE)
     box = page.locator("[data-go=keys]").bounding_box()
     assert box["y"] + box["height"] <= 640
-    page.click("[data-go=keys]")
-    assert page.locator(".brand h1").bounding_box()["y"] >= 0  # opening it leaves the menu where it was
+    page.mouse.click(box["x"] + 40, box["y"] + 10)
+    assert page.is_visible("#v-keys") and page.locator(".brand h1").bounding_box()["y"] >= 0  # opening it leaves the menu where it was
+    page.focus("[data-go=keys]")
+    assert page.evaluate("document.querySelector('.rail').scrollTop") == 0
     page.evaluate("go('opsec')")  # and it never covers the page you are on
     on = page.locator("[data-go=opsec]").bounding_box()
     assert on["y"] + on["height"] <= page.locator(".navgroup.pin").bounding_box()["y"]

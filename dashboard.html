@@ -529,7 +529,7 @@ code{font-family:var(--mono);color:var(--ivory)}
 [data-ic]::before{content:"";flex:none;width:1.25em;height:1.25em;background:currentColor;
   -webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat;forced-color-adjust:none}
 .kicker[data-ic]{display:inline-flex;align-self:center;font-size:17px;color:var(--mint)}
-.nav button{scroll-margin-bottom:70px}
+.navgroup:not(.pin) .nav button{scroll-margin-bottom:70px}
 .nav button::before{width:16px;height:16px;opacity:.75}
 .nav button.on::before{opacity:1}
 .nav button[data-n]::after{content:attr(data-n);margin-left:auto;font-size:10px;padding:0 6px;border-radius:99px;background:var(--isabella);color:var(--ink2);font-weight:700}
