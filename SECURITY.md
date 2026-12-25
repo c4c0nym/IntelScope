@@ -63,6 +63,7 @@ Source: `src/intelscope/server.py`.
 | Pasted indicators (text, or `POST /api/enrich`, `/api/enrich/start`) | server.py → `parse_iocs` / `classify` (detect.py) | Refanged and classified into a known type or rejected. IPs are parsed with `ipaddress`, hashes must be 32/40/64 hex characters, and domains must match a strict regex (detect.py). Only classified values are sent to providers. URLs are accepted when they have an http or https scheme and a host (detect.py); a URL is sent as a value, not interpreted. |
 | File hashes | `classify` (detect.py): 32 (MD5), 40 (SHA-1) or 64 (SHA-256) hex characters (detect.py) | Only hashed as text. Never opened or executed. |
 | Imported Markdown tracker table (`/api/tracker/import`, `intelscope track import`) | server.py → `Tracker.import_markdown` (tracker.py) → `parse_markdown` (tracker.py) → `add` | Each row's IOC goes through `classify`; bad rows are reported and skipped. Free-text fields are capped at 2000 (context) and 200 (source) characters and stripped of control characters (tracker.py). Export escapes `|`, `<`, `>` and line breaks (tracker.py). |
+| Pasted reports | `rpScan` in `dashboard.html`. | Read as text in the browser. Matches go through the same classifier as pasted indicators and are shown escaped. Nothing is looked up until the user starts it from the review list. |
 | Imported CLI JSON and case logs | Handled in the browser by `dashboard.html`. | Entries need a known type and verdict (or a value and time). Everything shown is escaped. |
 | Restored backup | `cleanBackup` in `dashboard.html`. | Rebuilt from known fields only; indicators, TLP, dates and row ids are validated and anything else is dropped. Before restoring, the page lists what the file holds, including any relay or platform address that would receive keys. |
 | Local files passed with `-f` / `--asn-blocklist` | cli.py, cli.py, allowlist.py | Read as local files. Not network input. |
@@ -79,7 +80,7 @@ the file that defines its host.
 
 - **Sources that need a key** run only when the key is set (base.py; the server enriches
   only with `configured` providers, server.py): VirusTotal (virustotal.py), AbuseIPDB
-  (abuseipdb.py), URLhaus (urlhaus.py, POST), ThreatFox (threatfox.py, POST), Censys
+  (abuseipdb.py), URLhaus (urlhaus.py, POST), ThreatFox (threatfox.py, POST), MalwareBazaar (bazaar.py, POST), Censys
   (censys.py), OpenCTI (opencti.py, POST, to the user-set URL in opencti.py).
 - **Sources that need no key are always active** (`key_required = False`): GreyNoise
   (greynoise.py), Shodan InternetDB (shodan.py), RDAP at rdap.org (rdap.py), passive DNS at api.mnemonic.no (pdns.py), urlscan.io search (urlscan.py; search is a GET, and no code path submits a scan).
@@ -113,6 +114,10 @@ downloadable STIX file can include evidence that the direct write omits.
 - **Where keys are kept:** "Save in this browser" writes to `localStorage` under `keys.<source>`
   (dashboard.html). "This tab only" writes to `sessionStorage` (dashboard.html). The
   page warns that saved keys are plain text in the browser profile (dashboard.html).
+- **Triage in progress:** the pasted text and the results are kept in `sessionStorage`, so they survive a reload and
+  go when the tab closes. **Clear** and **Forget everything** remove them. They are not part of a backup.
+- **Re-check:** sends tracked indicators to the ready sources again, after a summary and a click. Rows marked
+  TLP:AMBER+STRICT or TLP:RED are left out unless the user ticks the box to include them.
 - **Where keys go:** only to their own source, or to a relay URL the user configures
   (dashboard.html). The bundled relay code is a Cloudflare Worker that refuses every request without its `TOKEN`; the user deploys it
   (dashboard.html). Keys and indicators pass through that Worker, so it must be

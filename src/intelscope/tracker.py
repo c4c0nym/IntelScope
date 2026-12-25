@@ -34,6 +34,9 @@ CONFIDENCE_LEVELS = ("low", "medium", "high")
 """How sure you are that the indicator is really malicious (your judgement, not a triage score)."""
 DEFAULT_CONFIDENCE = "medium"
 
+STATUS_LEVELS = ("active", "revoked", "false-positive")
+"""Active: still followed. Revoked: was malicious, no longer valid. False positive: never was."""
+
 MAX_CONTEXT = 2000
 MAX_SOURCE = 200
 MAX_ENTRIES = 50_000
@@ -61,6 +64,20 @@ def normalize_confidence(value: str | None) -> str:
     if raw and raw not in CONFIDENCE_LEVELS:
         raise ValueError(f"unknown confidence '{value}' (use {', '.join(CONFIDENCE_LEVELS)})")
     return raw
+
+
+def normalize_status(value: str | None) -> str:
+    """'Active', 'expired', 'FP', 'false positive' ... -> one of STATUS_LEVELS. Empty stays empty."""
+    raw = re.sub(r"[\s_-]+", "-", (value or "").strip().lower())
+    raw = {"fp": "false-positive", "falsepositive": "false-positive", "expired": "revoked"}.get(raw, raw)
+    if raw and raw not in STATUS_LEVELS:
+        raise ValueError(f"unknown status '{value}' (use {', '.join(STATUS_LEVELS)})")
+    return raw
+
+
+def normalize_review(value: str | None) -> str:
+    """The date to look at a row again. Empty means no review date."""
+    return normalize_date(value) if (value or "").strip() else ""
 
 
 def normalize_date(value: str | None) -> str:
@@ -103,6 +120,12 @@ class Entry:
     verdict: str = ""
     score: int | None = None
     confidence: str = ""  # empty only on rows saved before this field existed
+    status: str = "active"
+    review: str = ""
+
+    @property
+    def due(self) -> bool:
+        return self.status == "active" and bool(self.review) and self.review <= date.today().isoformat()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -196,8 +219,13 @@ class Tracker:
             return [self._entry(e) for e in self._load()["entries"]]
 
     def search(self, *, tlp: str | None = None, source: str | None = None, text: str | None = None,
-               max_tlp: str | None = None) -> list[Entry]:
+               max_tlp: str | None = None, status: str | None = None, due: bool = False) -> list[Entry]:
         rows = self.entries()
+        if status:
+            wanted = normalize_status(status)
+            rows = [e for e in rows if e.status == wanted]
+        if due:
+            rows = [e for e in rows if e.due]
         if tlp:
             want = normalize_tlp(tlp)
             rows = [e for e in rows if e.tlp == want]
@@ -215,10 +243,11 @@ class Tracker:
     # -- writing
     def add(self, value: str, *, tlp: str = "", context: str = "", source: str = "",
             when: str = "", verdict: str = "", score: int | None = None,
-            confidence: str = "") -> tuple[Entry, bool]:
+            confidence: str = "", status: str = "", review: str = "") -> tuple[Entry, bool]:
         """Add one indicator. Returns (entry, created). Same indicator + same source updates the row.
 
         An empty confidence means medium on a new row and leaves an existing row's confidence alone.
+        An empty status or review date leaves those of an existing row alone too.
         """
         ioc = classify(value)
         if ioc is None:
@@ -228,6 +257,7 @@ class Tracker:
         context = _text(context, MAX_CONTEXT, "context")
         source = _text(source, MAX_SOURCE, "source")
         when_iso = normalize_date(when)
+        state, look_again = normalize_status(status), normalize_review(review)
         with self._guard():
             doc = self._load()
             for raw in doc["entries"]:
@@ -240,6 +270,10 @@ class Tracker:
                         raw["context"] = context
                     if when:
                         raw["date"] = when_iso
+                    if state:
+                        raw["status"] = state
+                    if look_again:
+                        raw["review"] = look_again
                     if verdict:
                         raw["verdict"], raw["score"] = verdict, score
                     raw["updated"] = _now()
@@ -250,15 +284,16 @@ class Tracker:
             now = _now()
             raw = Entry(id=doc["next_id"], ioc=ioc.value, type=ioc.type.value, tlp=level, context=context,
                         source=source, date=when_iso, added=now, updated=now, verdict=verdict,
-                        score=score, confidence=conf or DEFAULT_CONFIDENCE).to_dict()
+                        score=score, confidence=conf or DEFAULT_CONFIDENCE,
+                        status=state or "active", review=look_again).to_dict()
             doc["next_id"] += 1
             doc["entries"].append(raw)
             self._save(doc)
             return self._entry(raw), True
 
     def update(self, entry_id: int, **fields: str) -> Entry:
-        """Change tlp, confidence, context, source or date of one row."""
-        unknown = set(fields) - {"tlp", "confidence", "context", "source", "date"}
+        """Change tlp, confidence, context, source, date, status or review date of one row."""
+        unknown = set(fields) - {"tlp", "confidence", "context", "source", "date", "status", "review"}
         if unknown:
             raise ValueError("cannot edit " + ", ".join(sorted(unknown)))
         with self._guard():
@@ -281,6 +316,10 @@ class Tracker:
                         raw["source"] = new_source
                     if "date" in fields:
                         raw["date"] = normalize_date(fields["date"])
+                    if "status" in fields:
+                        raw["status"] = normalize_status(fields["status"]) or "active"
+                    if "review" in fields:
+                        raw["review"] = normalize_review(fields["review"])
                     raw["updated"] = _now()
                     self._save(doc)
                     return self._entry(raw)
@@ -313,7 +352,8 @@ class Tracker:
             try:
                 _, created = self.add(row["ioc"], tlp=row.get("tlp", ""), context=row.get("context", ""),
                                       source=row.get("source", ""), when=row.get("date", ""),
-                                      confidence=row.get("confidence", ""))
+                                      confidence=row.get("confidence", ""),
+                                      status=row.get("status", ""), review=row.get("review", ""))
             except ValueError as exc:
                 errors.append(f"row {number}: {exc}")
                 continue
@@ -327,7 +367,8 @@ class Tracker:
 _HEADER_ALIASES = {"ioc": "ioc", "indicator": "ioc", "value": "ioc", "tlp": "tlp",
                    "confidence": "confidence", "source": "source",
                    "date": "date", "context": "context", "notes": "context", "note": "context",
-                   "description": "context"}
+                   "description": "context", "status": "status", "review by": "review",
+                   "review": "review", "review date": "review"}
 _PIPE = re.compile(r"(?<!\\)\|")
 _SEPARATOR_CELL = re.compile(r"^:?-{1,}:?$")
 
@@ -398,12 +439,15 @@ def to_markdown(entries: list[Entry], *, defanged: bool = True, title: str = "IO
                      + (f" Only rows up to TLP:{normalize_tlp(max_tlp)}." if max_tlp else ""))
         lines.append(">")
         lines.append("> Indicators are defanged." if defanged else "> Indicators are live: do not click.")
-        lines += ["", "| IOC | Type | TLP | Confidence | Source | Date | Context |",
-                  "|---|---|---|---|---|---|---|"]
+        extra = any(e.status != "active" or e.review for e in rows)  # two more columns, only when used
+        head = ["IOC", "Type", "TLP", "Confidence", "Source", "Date",
+                *(["Status", "Review by"] if extra else []), "Context"]
+        lines += ["", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
         for e in rows:
             value = defang(e.ioc) if defanged else e.ioc
             source, context = _cell(e.source, defanged), _cell(e.context, defanged)
-            cells = [_code(value), e.type, e.tlp, e.confidence or "-", source, e.date, context]
+            cells = [_code(value), e.type, e.tlp, e.confidence or "-", source, e.date,
+                     *([e.status, e.review or "-"] if extra else []), context]
             lines.append("| " + " | ".join(cells) + " |")
     else:
         lines += [f"> Exported {today} by IntelScope {__version__}.", "", "No indicators tracked yet."]

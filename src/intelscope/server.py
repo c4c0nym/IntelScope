@@ -37,6 +37,8 @@ from intelscope.tracker import (
     Tracker,
     normalize_confidence,
     normalize_date,
+    normalize_review,
+    normalize_status,
     normalize_tlp,
     to_markdown,
 )
@@ -161,7 +163,7 @@ class _State:
                 continue
             rows = []
             for f in fields:
-                shared = [cls.shares_key_with] if cls.shares_key_with and f.name == "api_key" else []
+                shared = cls.shares_key_with if f.name == "api_key" else ()
                 owners = [name, *shared]
                 mine = next((v for o in owners if (v := self.session_keys.get(o, {}).get(f.name, ""))), "")
                 saved = next((v for o in owners if (v := stored.get(o, {}).get(f.name, ""))), "")
@@ -233,6 +235,8 @@ class _State:
             tlp = normalize_tlp(str(doc.get("tlp") or ""))
             when = normalize_date(str(doc.get("date") or ""))
             confidence = normalize_confidence(str(doc.get("confidence") or ""))
+            status = normalize_status(str(doc.get("status") or ""))
+            review = normalize_review(str(doc.get("review") or ""))
         except ValueError as exc:
             raise ApiError(str(exc)) from exc
         context, source = str(doc.get("context") or ""), str(doc.get("source") or "")
@@ -260,6 +264,7 @@ class _State:
             try:
                 _, created = self.tracker.add(
                     it["ioc"], tlp=tlp, context=context, source=source, when=when, confidence=confidence,
+                    status=status, review=review,
                     verdict=str(it.get("verdict") or ""),
                     score=int(score) if isinstance(score, (int, float)) else None,
                 )
@@ -424,7 +429,7 @@ def make_handler(state: _State) -> type[BaseHTTPRequestHandler]:
                 return state.tracker_add(doc)
             if route == "/api/tracker/update":
                 fields = {k: str(v) for k, v in (doc.get("fields") or {}).items() if k in
-                          ("tlp", "confidence", "context", "source", "date")}
+                          ("tlp", "confidence", "context", "source", "date", "status", "review")}
                 try:
                     entry = state.tracker.update(int(doc.get("id")), **fields)
                 except (TypeError, ValueError) as exc:

@@ -43,6 +43,7 @@
                                                                                eicar/test-file                          
                                                                                URLhaus no record                        
                                                                                ThreatFox no record                      
+                                                                               MalwareBazaar no record                  
                                                                                OpenCTI no record                        
                                                                                                                         
   ▲▲ SUSPICIOUS       48   secure-login-micros0ft.test                domain   VirusTotal 4/94 engines malicious        

@@ -20,6 +20,9 @@ VALUES = [
     "[2001:db8::1]:443", "([2001:db8::1]:443)",
     "аpple[.]com", "http://аpple.com:8080/x?q=é", "münchen.de", "“evil.test”", "«résumé.pdf»", "x→y.com",
     "1.2.3.0/24", "198.51.100.1/198.51.100.2", "and/or", "invoice.exe/x", "2001:db8::/32",
+    "(44d88612fea8a8f36de82e1278abb02f).", "198.51.100[.]23.", "`evil[.]test`", "**evil.test**",
+    "hxxps://evil[.]test/a/b.", "(hxxps://evil[.]test/a?b=1).", "http://evil.test/a_(b)", "(http://evil.test/a_(b))",
+    "hxxps[://]evil[.]test/x", "http://evil.test/x?", "\"http://evil.test/x\",",
 ]
 EXPECTED = [
     None, None, None,
@@ -29,6 +32,11 @@ EXPECTED = [
     ["domain", "xn--pple-43d.com"], ["url", "http://xn--pple-43d.com:8080/x?q=é"],
     ["domain", "xn--mnchen-3ya.de"], ["domain", "evil.test"], None, None,
     None, None, None, None, None,
+    ["md5", "44d88612fea8a8f36de82e1278abb02f"], ["ipv4", "198.51.100.23"], ["domain", "evil.test"],
+    ["domain", "evil.test"],
+    ["url", "https://evil.test/a/b"], ["url", "https://evil.test/a?b=1"], ["url", "http://evil.test/a_(b)"],
+    ["url", "http://evil.test/a_(b)"],
+    ["url", "https://evil.test/x"], ["url", "http://evil.test/x?"], ["url", "http://evil.test/x"],
 ]
 USER_HOSTS = [
     "drive.usercontent.google.com", "commondatastorage.googleapis.com", "forms.google.com",

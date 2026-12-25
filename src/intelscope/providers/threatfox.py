@@ -32,8 +32,8 @@ class ThreatFox(Provider):
     name = "threatfox"
     label = "ThreatFox"
     env_key = "ABUSECH_AUTH_KEY"
-    shares_key_with = "urlhaus"
-    note = "The same free abuse.ch key as URLhaus, so entering it once covers both."
+    shares_key_with = ("urlhaus", "bazaar")
+    note = "The same free abuse.ch key as URLhaus and MalwareBazaar, so entering it once covers all three."
     supports = frozenset({IOCType.IPV4, IOCType.DOMAIN, IOCType.URL, IOCType.MD5, IOCType.SHA256})
     rate_limit = (30, 60.0)
     weight = 0.95

@@ -16,7 +16,7 @@ from intelscope import settings
 from intelscope.detect import parse_iocs
 from intelscope.palette import THEME
 from intelscope.providers import REGISTRY, resolve_names
-from intelscope.tracker import TLP_LEVELS, Tracker, to_markdown
+from intelscope.tracker import STATUS_LEVELS, TLP_LEVELS, Tracker, to_markdown
 
 # --------------------------------------------------------------------------- keys
 
@@ -138,10 +138,14 @@ def _tracker(args: argparse.Namespace) -> Tracker:
 
 def _rows_table(rows: list) -> Table:
     table = Table(title="IOC tracker", title_style="accent", header_style="accent")
-    for col in ("id", "ioc", "type", "tlp", "confidence", "source", "date", "context"):
-        table.add_column(col, overflow="fold")
+    used = any(e.status != "active" or e.review for e in rows)  # one more column, only when it says something
+    extra = ["status"] if used else []
+    for col in ("id", "ioc", "type", "tlp", "confidence", *extra, "source", "date", "context"):
+        table.add_column(col, overflow="fold", min_width=16 if col == "ioc" else None)
     for e in rows:
-        table.add_row(str(e.id), e.ioc, e.type, e.tlp, e.confidence or "-", e.source or "-", e.date,
+        when = f"[warn]review due {e.review}[/]" if e.due else f"review {e.review}" if e.review else ""
+        status = [", ".join(x for x in (e.status, when) if x)] if used else []
+        table.add_row(str(e.id), e.ioc, e.type, e.tlp, e.confidence or "-", *status, e.source or "-", e.date,
                       e.context or "-")
     return table
 
@@ -158,19 +162,25 @@ def track_main(argv: Sequence[str]) -> int:
     a.add_argument("iocs", nargs="*")
     a.add_argument("-f", "--file", action="append", default=[], metavar="PATH", help="file with indicators")
     add_meta_args(a)
+    a.add_argument("--status", default="", help=f"{', '.join(STATUS_LEVELS)} (default: active)")
+    a.add_argument("--review", default="", metavar="YYYY-MM-DD", help="date to look at it again")
 
     ls = sub.add_parser("list", help="show tracked indicators")
     ls.add_argument("--tlp", default="")
     ls.add_argument("--source", default="", help="substring of the source")
     ls.add_argument("--search", default="", help="substring of the indicator, context or source")
+    ls.add_argument("--status", default="", help=", ".join(STATUS_LEVELS))
+    ls.add_argument("--due", action="store_true", help="only active rows whose review date has come")
 
-    e = sub.add_parser("edit", help="change the TLP, confidence, context, source or date of one row")
+    e = sub.add_parser("edit", help="change the TLP, confidence, status, dates, context or source of one row")
     e.add_argument("id", type=int)
     e.add_argument("--tlp")
     e.add_argument("--confidence")
     e.add_argument("--context")
     e.add_argument("--source")
     e.add_argument("--date")
+    e.add_argument("--status", help=", ".join(STATUS_LEVELS))
+    e.add_argument("--review", metavar="YYYY-MM-DD", help="review date; '' removes it")
 
     rm = sub.add_parser("remove", help="delete rows by id")
     rm.add_argument("ids", nargs="+", type=int)
@@ -210,7 +220,8 @@ def track_main(argv: Sequence[str]) -> int:
             created = updated = 0
             for ioc in iocs:
                 _, new = tr.add(ioc.value, tlp=args.tlp, context=args.context,
-                                source=args.source, when=args.date, confidence=args.confidence)
+                                source=args.source, when=args.date, confidence=args.confidence,
+                                status=args.status, review=args.review)
                 created += new
                 updated += not new
             err.print(f"[accent]tracked[/] {created} new, {updated} updated [muted]({tr.path})[/]")
@@ -225,16 +236,18 @@ def track_main(argv: Sequence[str]) -> int:
                       + f" [muted]({tr.path})[/]")
             return 0 if (result["added"] or result["updated"]) else 1
         if args.cmd == "list":
-            rows = tr.search(tlp=args.tlp or None, source=args.source or None, text=args.search or None)
+            rows = tr.search(tlp=args.tlp or None, source=args.source or None, text=args.search or None,
+                             status=args.status or None, due=args.due)
             out.print(_rows_table(sorted(rows, key=lambda r: (r.date, r.id), reverse=True)))
             return 0
         if args.cmd == "edit":
             fields = {k: v for k, v in (("tlp", args.tlp), ("confidence", args.confidence),
                                         ("context", args.context),
-                                        ("source", args.source), ("date", args.date)) if v is not None}
+                                        ("source", args.source), ("date", args.date),
+                                        ("status", args.status), ("review", args.review)) if v is not None}
             if not fields:
                 err.print("[error]error:[/] give at least one of --tlp, --confidence, --context, "
-                          "--source, --date")
+                          "--source, --date, --status, --review")
                 return 2
             tr.update(args.id, **fields)
             err.print(f"[accent]updated[/] row {args.id}")

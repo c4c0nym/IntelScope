@@ -6,7 +6,7 @@
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-099197?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-00978d?style=flat-square">
   <img alt="STIX 2.1" src="https://img.shields.io/badge/export-STIX%202.1-c5a56e?style=flat-square">
-  <img alt="Sources" src="https://img.shields.io/badge/sources-12-b5b1d8?style=flat-square">
+  <img alt="Sources" src="https://img.shields.io/badge/sources-13-b5b1d8?style=flat-square">
 </p>
 
 **IntelScope** is an OSINT desk and an IOC triage engine in one tool. The desk is a
@@ -79,7 +79,7 @@ and case file there. It does not share them with the command line. Load the outp
 | View | What it does |
 |---|---|
 | **Domain map** & **Pivot engine** | Classify any artifact (TOX ID, onion, email, IP, hash, wallet, username, coordinates) and build the lookups that accept that type |
-| **IOC triage** | Defang-aware paste box, verdict filter, score, per-source evidence, **Pivot** and **Track** per row, export to HTML / Markdown / JSON / CSV / STIX 2.1 / OpenCTI, log to case |
+| **IOC triage** | Defang-aware paste box, reads whole reports, shows what your tracker already knows, verdict filter, score, per-source evidence, **Pivot** and **Track** per row, export to HTML / Markdown / JSON / CSV / STIX 2.1 / OpenCTI, log to case |
 | **IOC tracker** | Keep indicators with TLP, context, source and date; search, edit, export as Markdown ([details](#ioc-tracker)) |
 | **API keys** | Enter, test and save the keys for every source without touching a file ([details](#api-keys)) |
 | **Search, Usernames, Email, Images, Geo, Network, Darkweb** | Collection tools and a curated library of resources |
@@ -115,6 +115,31 @@ dashed link (for example an email and the domain it is on, or a URL and its host
 Pivots, validators and parsers run locally. **Run triage** sends indicators from the browser
 to enabled, configured sources, directly or through your configured relay. Keep victim-specific
 artifacts out of those lookups. For known indicators you can skip lookups altogether.
+
+### Paste a whole report
+
+Paste the text of a report under **IOC triage** and press **Find in report**. IntelScope lists every IP, domain, URL
+and hash it finds, with the sentence around it, and sends nothing until you choose **Run triage on ticked** or
+**Add ticked to tracker**. If you press *Run triage* on running text, the same list opens first.
+
+- Defanged forms are read, also `evil [.] com`, `hxxps[://]`, `C2:198.51.100[.]23`, Markdown links and `code`.
+- Rows with a remark start unticked: allowlisted, possibly a file name (`run.sh`) or version number, only seen in a
+  mail address, or a live link in a report that defangs its other indicators (often a reference).
+- Words that only look like a domain, such as `System.Diagnostics`, are left out and named under the list.
+- CVEs, mail addresses and IP ranges are listed separately. Triage does not look them up; you can log them to the case.
+
+### Triage survives a reload
+
+The pasted text, the ticks in the report list and the results come back when the page reloads. A run that was stopped
+or cut off keeps its answers and shows **Continue run**, which only does the lookups that are missing or failed. This
+is kept for the tab only: closing the tab or pressing **Clear** removes it. If a very large run does not fit, the
+evidence details are dropped first and the page says so.
+
+### Seen before
+
+Triage results and the report list show when an indicator is already in your IOC tracker: TLP, date, source, context
+and last verdict, and whether the verdict has changed. A URL also shows a tracked host, and a host its tracked URLs.
+These notes stay on screen. They are not part of the triage exports, since a row can have a stricter TLP.
 
 ### Add indicators to an OpenCTI investigation
 
@@ -153,7 +178,7 @@ go next: a SIEM, a TIP, a ticket or a stakeholder.
 
 ## Features
 
-- **Twelve sources, one verdict.** VirusTotal, AbuseIPDB, abuse.ch URLhaus and ThreatFox, GreyNoise, Shodan
+- **Thirteen sources, one verdict.** VirusTotal, AbuseIPDB, abuse.ch URLhaus, ThreatFox and MalwareBazaar, GreyNoise, Shodan
   InternetDB, Censys, urlscan.io, your own OpenCTI, **RDAP** (domain age and registrar)
   and **passive DNS** are queried concurrently, and every IP's network is checked against an
   **ASN blocklist**. Each source gets the indicator types it supports.
@@ -207,6 +232,7 @@ intelscope --list-providers          # check what's configured
 | [AbuseIPDB](https://www.abuseipdb.com/account/api) | `ABUSEIPDB_API_KEY` | 1,000/day | IPv4, IPv6 |
 | [URLhaus](https://auth.abuse.ch/) | `ABUSECH_AUTH_KEY` | generous | IPv4, domain, URL, MD5, SHA-256 |
 | [ThreatFox](https://threatfox.abuse.ch/) (confirmed C2 and payload-delivery IOCs) | `ABUSECH_AUTH_KEY` (same key as URLhaus) | fair use | IPv4, domain, URL, MD5, SHA-256 |
+| [MalwareBazaar](https://bazaar.abuse.ch/) (known malware samples: family, file type, first seen) | `ABUSECH_AUTH_KEY` (same key as URLhaus) | fair use | MD5, SHA-1, SHA-256 |
 | [GreyNoise Community](https://viz.greynoise.io/signup) | `GREYNOISE_API_KEY` *(optional)* | limited | IPv4 |
 | [Shodan InternetDB](https://internetdb.shodan.io/) | none needed | free | IPv4 |
 | [Censys](https://platform.censys.io/) | `CENSYS_API_KEY` (token, or `API_ID:API_SECRET`), `CENSYS_ORG_ID` *(optional)* | small monthly quota | IPv4, IPv6 |
@@ -266,6 +292,8 @@ Keep the indicators you follow. Every row is one indicator seen from one source:
 | **Context** | Why it matters: campaign, what you saw, ticket |
 | **Source** | Where it came from: a report, feed, person or case |
 | **Date** | When it was observed (default: today) |
+| **Status** | `active` (default), `revoked` (was malicious, no longer valid) or `false-positive` |
+| **Review by** | Optional date to look at it again. Active rows show as due from that day |
 
 The same indicator from a second source is a second row, since each source has its own label,
 context and date. Adding it again from the same source updates that row. Rows that came from
@@ -276,6 +304,8 @@ intelscope track add 198.51.100[.]23 evil[.]example --tlp AMBER --confidence hig
 intelscope -f iocs.txt --track --tlp GREEN --source "feed X"     # enrich, then track everything checked
 intelscope track list --tlp AMBER --search phishing
 intelscope track edit 3 --tlp RED --confidence low
+intelscope track edit 3 --status false-positive                  # or revoked, active
+intelscope track list --due                                     # active rows whose review date has come
 intelscope track import iocs.md                                # read a Markdown table back in (an export, or your own)
 intelscope track export -o iocs.md                               # all rows, defanged
 intelscope track export --max-tlp GREEN -o shareable.md          # leave out AMBER and RED
@@ -286,11 +316,27 @@ triage view has an **Add to IOC list** form for everything on screen. The dashbo
 the browser; the command line keeps its own in `%LOCALAPPDATA%\intelscope\tracker.json` (or
 `$INTELSCOPE_TRACKER`). Move rows between them with the Markdown export and import.
 
-The Markdown export is a table (`IOC | Type | TLP | Confidence | Source | Date | Context`), newest first,
+The Markdown export is a table (`IOC | Type | TLP | Confidence | Source | Date | Context`, plus `Status` and `Review by` when a row uses them), newest first,
 with the highest TLP of its rows stated at the top. Indicators are defanged unless you ask
 for `--raw`. Share only what the label allows: `--max-tlp` exists for that.
 
 Paste any list of indicators, separated by spaces, tabs, commas, semicolons, pipes or new lines, in any mix. Defanged forms, ports, quotes, brackets and list bullets are cleaned up. In the dashboard, check them in IOC triage (with progress, since free API tiers are rate limited), then use **Add to IOC list** to save the results with a TLP, source, context and date. **Import Markdown** reads a table with an IOC column back in; rows already there are updated, not duplicated.
+
+### Re-check
+
+In the dashboard, **Re-check** looks up the active rows shown in the tracker again and lists which verdicts changed.
+Search and filter first to re-check a selection.
+
+- It first says how many lookups it will make and how long the slowest source takes. Nothing is sent before **Start**.
+- TLP:AMBER+STRICT and TLP:RED rows, allowlisted ones and rows checked in the last 24 hours are left out. You can
+  include the strict and recent ones.
+- It asks the sources afresh, not the cache. Finished rows are saved as they come in, so you can stop and go on later.
+- A changed row keeps its previous verdict and the day it changed. The filter **Verdict changed** finds them.
+- A source that gives no answer this time, because its key is not on this laptop or its quota is used up, keeps its
+  earlier answer, marked with the date. A row that no source answered for stays as it was.
+
+Rows marked revoked or false positive are not re-checked. In the OpenCTI bundle their indicator is `revoked`, so
+importing it tells the platform to stop using it, unless another row still follows it. Triage shows it when an indicator is marked as a false positive.
 
 ## Usage
 
@@ -415,8 +461,8 @@ observable creation. The indicator-only download has no TLP markings or Report.
 | IP `belongs-to` **AS** | the ASN lookup, VirusTotal |
 | IP `located-at` **Country** | AbuseIPDB, VirusTotal, ASN-DROP |
 | Domain `resolves-to` IP | passive DNS (up to 10, malicious and suspicious only) |
-| Indicator `indicates` **Malware** (family) | ThreatFox families, URLhaus payload signature |
-| Labels, external references (ThreatFox, URLhaus, VirusTotal) | source tags and threat types |
+| Indicator `indicates` **Malware** (family) | ThreatFox families, URLhaus and MalwareBazaar signatures. Not for false positives |
+| Labels, external references (ThreatFox, URLhaus, MalwareBazaar, VirusTotal) | source tags and threat types |
 | **TLP marking**, **author**, **Report** that holds everything | `--tlp` (default AMBER); `--source` becomes the author organisation; `--context` and `--date` go on the indicator. Tracker rows keep their own TLP, confidence, context, source and date |
 
 ### Objects and relationships in the dashboard
@@ -510,12 +556,11 @@ CI runs lint and tests on Python 3.10–3.12 for every push, and the browser tes
 Roughly in this order:
 
 1. **Prove OpenCTI live.** It is written from the public GraphQL schema and needs a real platform to confirm.
-2. **More sources.** MalwareBazaar for malware-sample context and crt.sh certificate transparency to pivot from a phishing domain to its sibling names.
+2. **More sources.** crt.sh certificate transparency to pivot from a phishing domain to its sibling names.
 3. **Share the tracker.** Export as STIX 2.1 with TLP markings, push to MISP and OpenCTI, and import from CSV, STIX and MISP.
-4. **Re-check on a schedule.** Re-run tracked indicators automatically and show when a verdict changes.
-5. **Tracker lifecycle.** Status (active, revoked, false positive), a review-by date, and a flag on stale rows.
-6. **Blocklist and SIEM exports.** Filter by verdict and write plain lists, firewall formats and Splunk or Sentinel watchlists.
-7. **Reach and polish.** Email and CVE indicator types, a bulk mode that resumes after an interruption, configurable source weights, a Windows `.exe`, Docker and a PyPI release.
+4. **Re-check on a schedule.** The dashboard re-checks on request; do it automatically, also on the command line.
+5. **Blocklist and SIEM exports.** Filter by verdict and write plain lists, firewall formats and Splunk or Sentinel watchlists.
+6. **Reach and polish.** Email and CVE indicator types, a command line run that resumes after an interruption, configurable source weights, a Windows `.exe`, Docker and a PyPI release.
 
 ASN-DROP is published by [The Spamhaus Project](https://www.spamhaus.org/drop/terms/) and IP-to-ASN
 data comes from [RIPEstat](https://stat.ripe.net/). Both are free; please respect their terms.
