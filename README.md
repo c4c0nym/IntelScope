@@ -37,9 +37,9 @@ The dashboard is one file and needs nothing installed:
 2. Open **API keys** and paste the keys you have. Shodan InternetDB, RDAP, passive DNS, urlscan, GreyNoise and
    the ASN check need none.
 3. VirusTotal, AbuseIPDB and Censys normally refuse calls from web pages. To use them, set up the small relay
-   described under **API keys**: a free Cloudflare Worker you create in the browser. Without it, the *open* links
+   described under **API keys > Relay**: a free Cloudflare Worker you create in the browser. Without it, the *open* links
    in the evidence take you to the same record on their site.
-4. To move to another laptop, use **Download backup** and **Restore backup** under **API keys**. The file holds
+4. To move to another laptop, use **Download backup** and **Restore backup** under **API keys > Cache and backup**. The file holds
    your keys in plain text.
 
 Lookups, scoring, the tracker and every export (HTML report, Markdown, JSON, CSV, STIX 2.1 and the full OpenCTI
@@ -116,6 +116,16 @@ Pivots, validators and parsers run locally. **Run triage** sends indicators from
 to enabled, configured sources, directly or through your configured relay. Keep victim-specific
 artifacts out of those lookups. For known indicators you can skip lookups altogether.
 
+### Finding your way
+
+- **Triage** has two tabs below the verdict filter: *Results*, and *Save and export* with the tracker form and every
+  export. Exports hold all results unless you choose *Only what passes the filter*.
+- **IOC tracker** has *Indicators*, *Add*, *Import and export* and *OpenCTI objects*. The menu shows how many rows are due
+  for review.
+- **API keys** has *Sources*, *Relay*, *Allowlist and ASNs*, and *Cache and backup*.
+- The small buttons at the end of a row show their name when you point at them. On a touch screen the name is always there.
+- Tabs work with the arrow keys, and the page remembers which one was open until you close the browser tab.
+
 ### Paste a whole report
 
 Paste the text of a report under **IOC triage** and press **Find in report**. IntelScope lists every IP, domain, URL
@@ -147,7 +157,7 @@ These notes stay on screen. They are not part of the triage exports, since a row
    For example, `192.0.2[.]10` becomes a `malicious-activity` Indicator with main observable
    `IPv4-Addr` and STIX pattern `[ipv4-addr:value = '192.0.2.10']`. This path bypasses
    lookups and allowlisting. Check the selection before continuing.
-2. Alternatively, after triage choose **OpenCTI investigation** below the results.
+2. Alternatively, after triage open **Save and export** and choose **OpenCTI investigation**.
    It respects the verdict filter, includes malicious and suspicious results only,
    and keeps suspicious indicators as `anomalous-activity`.
 3. Review the patterns and deselect unwanted rows. **Download OpenCTI STIX** saves
@@ -312,7 +322,7 @@ intelscope track export --max-tlp GREEN -o shareable.md          # leave out AMB
 ```
 
 In the dashboard, **IOC tracker** adds, searches, edits and exports rows of the same form, and the
-triage view has an **Add to IOC list** form for everything on screen. The dashboard keeps its rows in
+triage view saves its results there under **Save and export**. The dashboard keeps its rows in
 the browser; the command line keeps its own in `%LOCALAPPDATA%\intelscope\tracker.json` (or
 `$INTELSCOPE_TRACKER`). Move rows between them with the Markdown export and import.
 
@@ -320,7 +330,7 @@ The Markdown export is a table (`IOC | Type | TLP | Confidence | Source | Date |
 with the highest TLP of its rows stated at the top. Indicators are defanged unless you ask
 for `--raw`. Share only what the label allows: `--max-tlp` exists for that.
 
-Paste any list of indicators, separated by spaces, tabs, commas, semicolons, pipes or new lines, in any mix. Defanged forms, ports, quotes, brackets and list bullets are cleaned up. In the dashboard, check them in IOC triage (with progress, since free API tiers are rate limited), then use **Add to IOC list** to save the results with a TLP, source, context and date. **Import Markdown** reads a table with an IOC column back in; rows already there are updated, not duplicated.
+Paste any list of indicators, separated by spaces, tabs, commas, semicolons, pipes or new lines, in any mix. Defanged forms, ports, quotes, brackets and list bullets are cleaned up. In the dashboard, check them in IOC triage (with progress, since free API tiers are rate limited), then use **Save and export > Add to tracker** to save the results with a TLP, source, context and date. **Import Markdown** reads a table with an IOC column back in; rows already there are updated, not duplicated.
 
 ### Re-check
 
@@ -444,8 +454,8 @@ only, so the verdict doesn't change.
 ## OpenCTI bundle
 
 `--format opencti` (or an output file ending `.opencti.json`) writes what you would otherwise create by
-hand in OpenCTI. Import it under **Data > Import**, or in the dashboard use **Export for OpenCTI** after a
-triage run and **Download OpenCTI bundle** in the IOC tracker.
+hand in OpenCTI. Import it under **Data > Import**, or in the dashboard use **Save and export > OpenCTI bundle** after a
+triage run and **Import and export > Download OpenCTI bundle** in the IOC tracker.
 
 Use **OpenCTI investigation** to review individual indicators, download the smaller
 `opencti-indicators` bundle or add them directly to an investigation. Only the direct action
@@ -467,7 +477,7 @@ observable creation. The indicator-only download has no TLP markings or Report.
 
 ### Objects and relationships in the dashboard
 
-The IOC tracker view has a second part, **OpenCTI objects and relationships**, so none of this needs a script.
+The IOC tracker has a tab **OpenCTI objects** for objects and relationships, so none of this needs a script.
 
 - **Tracker rows** choose how they are created: *Observable and indicator* (default) or *Observable only*.
 - **Objects:** IPv4, IPv6, domain, URL, file hash and AS number observables, and malware, tool, threat actor,

@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from tabs import reveal, tap
 
 from intelscope.server import serve
 
@@ -53,6 +54,7 @@ def triage(pg, text):
 
 
 def download(pg, button):
+    reveal(pg, button)
     with pg.expect_download() as d:
         pg.click(button)
     return d.value.path().read_text(encoding="utf-8")
@@ -65,6 +67,7 @@ def test_full_flow_from_a_file(page):
     assert "TLP:AMBER" in report and "45.83.64.1" in report
     assert "45[.]83[.]64[.]1" in download(page, "#tr-md")
 
+    reveal(page, "#ts-report")
     page.fill("#ts-report", "Case 7")
     kinds = {}
     for o in json.loads(download(page, "#tr-oc"))["objects"]:
@@ -73,7 +76,7 @@ def test_full_flow_from_a_file(page):
     assert kinds["domain-name"][0]["value"] == "evil.test"
     assert kinds["report"][0]["name"] == "Case 7"
 
-    page.click("#ts-add")  # the tracker keeps the evidence, also after a restart
+    tap(page, "#ts-add")  # the tracker keeps the evidence, also after a restart
     page.goto(PAGE + "#tracker")
     page.reload()
     assert page.locator("#tk-table tbody tr[data-id]").count() == 1
@@ -169,7 +172,7 @@ def test_markup_already_in_storage_does_not_run(page):
 
 def test_a_backup_round_trips(page, tmp_path):
     triage(page, "45.83.64.1")
-    page.click("#ts-add")
+    tap(page, "#ts-add")
     page.goto(PAGE + "#keys")
     read = "['tracker','case'].map(k => localStorage.getItem('intelscope.' + k))"
     before = page.evaluate(read)

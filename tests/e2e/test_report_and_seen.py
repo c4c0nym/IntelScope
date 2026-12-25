@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from tabs import reveal, tap
 from test_standalone import PAGE, download, page  # noqa: F401  (page is a fixture)
 
 pytestmark = pytest.mark.e2e
@@ -51,8 +52,9 @@ def test_ticked_rows_go_to_the_tracker_form(page):  # noqa: F811
     page.fill("#tr-in", REPORT)
     page.click("#tr-report")
     page.click("#rp-track")
+    reveal(page, "#tk-source")
     page.fill("#tk-source", "BluePier report")
-    page.click("#tk-add")
+    tap(page, "#tk-add")
     assert set(page.evaluate("TK.entries.map(e => e.ioc)")) == TICKED
     assert page.asked == []
 
@@ -95,6 +97,7 @@ def test_triage_shows_what_the_tracker_knows(page):  # noqa: F811
     for button in ("#tr-html", "#tr-md", "#tr-json", "#tr-csv", "#tr-oc"):  # a RED note must not leak out
         assert "secret source" not in download(page, button)
 
+    page.click("#tab-triage-results")
     page.locator("[data-seen='45.83.64.1']").first.click()
     assert page.locator("#v-tracker").is_visible() and page.input_value("#tk-search") == "45.83.64.1"
     assert page.locator("#tk-table tbody tr[data-id]").count() == 2
@@ -104,7 +107,7 @@ def test_a_row_added_from_triage_is_marked_at_once(page):  # noqa: F811
     page.goto(PAGE + "#triage")
     page.click("#tr-demo")
     assert page.locator("#tr-table .seen").count() == 0
-    page.click("#ts-add")
+    tap(page, "#ts-add")
     assert page.locator("#tr-table .seen").count() == page.locator("#tr-table tbody tr").count()
 
 
