@@ -1927,7 +1927,7 @@ const RX={
   phone:/^\+?[0-9][0-9 ()-]{6,17}$/,
   username:/^[a-z0-9._-]{2,32}$/i
 };
-const TYPELABEL={tox:"TOX ID",session:"Session ID",onion:"Onion v3",onion2:"Onion v2",email:"Email",url:"URL",
+const TYPELABEL={cve:"CVE",tox:"TOX ID",session:"Session ID",onion:"Onion v3",onion2:"Onion v2",email:"Email",url:"URL",
  ip:"IPv4",cidr:"CIDR",ipv6:"IPv6",domain:"Domain",hash:"Hash",btc:"Bitcoin",eth:"Ethereum",xmr:"Monero",
  coord:"Coordinates",phone:"Phone",username:"Username",org:"Organisation",name:"Name",text:"Free text",image:"Image"};
 
@@ -1944,6 +1944,7 @@ function detect(raw){
   if(RX.onion3.test(q))add('onion','56 character v3 address');
   else if(RX.onion2.test(q))add('onion2','legacy v2, unreachable since 2021');
   if(RX.email.test(q))add('email');
+  if(/^cve-\d{4}-\d{4,7}$/i.test(q))add('cve');
   if(RX.url.test(q))add('url');
   if(RX.cidr.test(q))add('cidr');
   else if(RX.ipv4.test(q))add('ip');
@@ -2268,7 +2269,7 @@ function classify(){
   const types=detect(q);
   CURRENT={q,types:types.map(t=>t.t)};
   const tags=$('#qtags');
-  $('#qtriage').disabled=!types.some(t=>['ip','ipv6','domain','url','hash'].includes(t.t));
+  $('#qtriage').disabled=!types.some(t=>['ip','ipv6','domain','url','hash','email','cve'].includes(t.t));
   if(!q){tags.innerHTML='<span class="hint">Paste something to see what it is</span>';return;}
   tags.innerHTML=types.map(t=>`<span class="tag" data-t="${t.t}">${esc(TYPELABEL[t.t]||t.t)}${t.note?' &middot; '+esc(t.note):''}</span>`).join('')
     +`<span class="hint">${q.length} chars</span>`;
@@ -3411,11 +3412,20 @@ function tiUrl(value,original){
   try{const u=new URL(value);if((u.protocol==='http:'||u.protocol==='https:')&&u.hostname)return {value,type:'url',original};}catch(e){}
   return null;
 }
+function tiEmail(v,original){
+  v=v.replace(/\[\s*(?:@|at)\s*\]|\(\s*(?:@|at)\s*\)|\{\s*(?:@|at)\s*\}/gi,'@').replace(/^mailto:/i,'');
+  const at=v.indexOf('@');if(at<1||!/^[a-z0-9._%+=-]{1,64}$/i.test(v.slice(0,at)))return null;
+  let host=tiAscii(v.slice(at+1));if(!host)return null;
+  host=host.toLowerCase().replace(/\.$/,'');
+  return tiIsDomain(host)?{value:v.slice(0,at).toLowerCase()+'@'+host,type:'email',original}:null;
+}
 function tiClassify(raw){
   const original=String(raw).trim();
   const value=tiAsciiHost(tiDropPort(tiTrim(tiLead(tiRefang(tiLead(original))))));
   if(!value)return null;
   if(SCHEME_RE.test(value))return tiUrl(value,original);
+  if(/^cve-\d{4}-\d{4,7}$/i.test(value))return {value:value.toUpperCase(),type:'cve',original};
+  const mail=tiEmail(value,original);if(mail)return mail;
   const o=parseIPv4(value);if(o)return {value:o.join('.'),type:'ipv4',original};
   const zm=value.replace(/^\[|\]$/g,'').match(/^([^%]+)(%[\w.-]+)?$/);
   const w=zm&&parseIPv6(zm[1]);if(w)return {value:v6str(w,zm[2]),type:'ipv6',original};
@@ -3504,7 +3514,7 @@ function rpNormalise(text){   /* join "evil [.] com" and drop invisible characte
     .replace(/[ \t]{0,3}(?:\\?\[[ \t]{0,3}(?:@|at)[ \t]{0,3}\\?\]|\([ \t]{0,3}(?:@|at)[ \t]{0,3}\))[ \t]{0,3}/gi,'@');
 }
 function rpFlat(norm){
-  return norm.replace(/\[\.\]/g,'.').replace(/\[\s*:\s*\/\/\s*\]/g,'://').replace(/\[:\]/g,':').replace(/\bh(?:xx|\*\*)p(s?)(?=:\/\/)/gi,'http$1').replace(/\bfxp(?=:\/\/)/gi,'ftp');
+  return norm.replace(/\[\s*(?:at|@)\s*\]/gi,'@').replace(/\[\.\]/g,'.').replace(/\[\s*:\s*\/\/\s*\]/g,'://').replace(/\[:\]/g,':').replace(/\bh(?:xx|\*\*)p(s?)(?=:\/\/)/gi,'http$1').replace(/\bfxp(?=:\/\/)/gi,'ftp');
 }
 function rpPieces(tok){   /* "C2:198.51.100.23", "[evil.test](https://evil.test/)", "sha256=..." */
   const hit=t=>{const i=tiClassify(t);return i?[i]:null;};
@@ -3541,11 +3551,18 @@ function rpScan(text){
     const i=tiClassify(x.split('@')[1]);if(!i||found.has(i.type+'|'+i.value))return;
     found.set(i.type+'|'+i.value,{ioc:i,host:i.value,fanged:false,known:rpKnownTld(i.value),mail:true,before:'',tok:x,after:'',n:1});
   });
+  const extra=(x,fanged)=>{
+    const i=tiClassify(x);if(!i||found.has(i.type+'|'+i.value))return;
+    found.set(i.type+'|'+i.value,{ioc:i,host:'',fanged,known:true,before:'',tok:x,after:'',n:1});
+  };
+  mails.forEach(x=>extra(x,!norm.includes(x)));
+  uniq(/\bCVE-\d{4}-\d{4,7}\b/gi).forEach(x=>extra(x,false));
   const items=[...found.values()],anyFanged=items.some(f=>f.fanged),al=alBuild();
   items.forEach(f=>{
     const type=f.ioc.type,named=type==='url'||type==='domain',allow=alMatch(f.ioc,al);
     f.note=allow?'on the allowlist'
       :f.mail?'only seen in a mail address'
+      :type==='email'&&!f.fanged?'mail address, may be a contact or a victim'
       :!f.known?'unusual domain ending'
       :f.version?'could be a version number'
       :type==='domain'&&!f.fanged&&f.ioc.value.split('.').length===2&&TLD_FILES.has(f.ioc.value.split('.').pop())?'could be a file name'
@@ -3977,7 +3994,7 @@ const SOURCES=[
        server:g.server,report:x._id?'https://urlscan.io/result/'+x._id+'/':null});}),
      screenshot:typeof nw.screenshot==='string'?nw.screenshot:null,report:id?'https://urlscan.io/result/'+id+'/':null}});
  }},
-{name:'opencti',label:'OpenCTI',types:['ipv4','ipv6','domain','url','md5','sha1','sha256'],weight:0.7,rate:[60,60],
+{name:'opencti',label:'OpenCTI',types:['ipv4','ipv6','domain','url','md5','sha1','sha256','email'],weight:0.7,rate:[60,60],
  fields:[{name:'url',label:'Platform URL',secret:false,required:true,hint:'For example https://opencti.example.org'},
    {name:'api_key',label:'API token',secret:true,required:true,hint:'Your profile page in OpenCTI'}],
  note:'Investigation writes require direct browser access (CORS) and a token with knowledge and investigation edit permissions. The relay is for lookups only.',browser:'own',
@@ -4000,11 +4017,11 @@ const SOURCES=[
      author:(n.createdBy||{}).name,description:n.x_opencti_description?cap(n.x_opencti_description,300):null,created:day(n.created_at),updated:day(n.updated_at),
      matches:nodes.length>1?nodes.length:null,link:k.url.replace(/\/+$/,'')+'/dashboard/id/'+n.id}});
  }},
-{name:'rdap',label:'RDAP / WHOIS',types:['domain'],weight:0.6,rate:[20,60],keyOptional:true,fields:[],
+{name:'rdap',label:'RDAP / WHOIS',types:['domain','email'],weight:0.6,rate:[20,60],keyOptional:true,fields:[],
  note:'Domain registration age and registrar, through rdap.org. No key.',browser:'likely',
- web:i=>'https://lookup.icann.org/en/lookup?name='+encodeURIComponent(i.value),
+ web:i=>'https://lookup.icann.org/en/lookup?name='+encodeURIComponent(i.value.split('@').pop()),
  async lookup(i){
-   const labels=i.value.split('.');const cands=labels.slice(0,-1).map((_,x)=>labels.slice(x).join('.')).slice(0,4);
+   const domain=i.value.split('@').pop(),labels=domain.split('.');   /* only the domain of a mail address is sent */const cands=labels.slice(0,-1).map((_,x)=>labels.slice(x).join('.')).slice(0,4);
    let doc=null,q='';
    for(let n=0;n<cands.length;n++){
      if(n)await LIMITS.get(this.name).wait();
@@ -4026,12 +4043,35 @@ const SOURCES=[
    if(reg){days=Math.max(0,Math.floor((Date.now()-reg.getTime())/86400000));score=days<7?70:days<30?55:days<90?30:null;
      p.push('registered '+reg.toISOString().slice(0,10)+' ('+(days===0?'today':plural(days,'day')+' ago')+')');}
    else p.push('registration date not published');
-   if(registrar)p.push(registrar);if(q!==i.value)p.push('parent domain '+q);
+   if(registrar)p.push(registrar);if(q!==domain)p.push('parent domain '+q);if(i.type==='email')p.unshift('mail domain '+domain);
    const ns=[...new Set((doc.nameservers||[]).map(n=>String((n||{}).ldhName||'').toLowerCase()).filter(Boolean))].sort();
    return RES(true,{score,summary:p.join(' · '),data:{domain:q,registered:reg?reg.toISOString().slice(0,10):null,age_days:days,expires:exp?exp.toISOString().slice(0,10):null,
      last_changed:chg?chg.toISOString().slice(0,10):null,registrar,registrar_iana_id:iana,status:doc.status,nameservers:ns.slice(0,6),
      dnssec:(doc.secureDNS||{}).delegationSigned,registrant:rg?(vc(rg,'org')||vc(rg,'fn')||null):null,registrant_country:rg?(vc(rg,'adr')||null):null,
      abuse_email:ab?(vc(ab,'email')||null):null,abuse_phone:ab?(vc(ab,'tel')||null):null}});
+ }},
+{name:'kev',label:'CISA KEV',types:['cve'],weight:1.0,rate:[600,60],keyOptional:true,fields:[],
+ note:'Known exploited vulnerabilities. No key; the catalogue is searched in your browser.',browser:'likely',
+ web:i=>'https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve='+encodeURIComponent(i.value),
+ async lookup(i){
+   if(!this.catalog){
+     const d=await okJson(await http(this,'https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json'));
+     if(!(d.vulnerabilities||[]).length)return ERR('empty catalogue');
+     this.catalog=new Map(d.vulnerabilities.map(r=>[r.cveID,r]));
+   }
+   const r=this.catalog.get(i.value);if(!r)return NOTFOUND('not in the known-exploited catalogue');
+   const ransom=r.knownRansomwareCampaignUse==='Known';
+   const p=[('exploited in the wild: '+(r.vendorProject||'')+' '+(r.product||'')).trim(),'added '+(r.dateAdded||'?')];if(ransom)p.push('used by ransomware');
+   return RES(true,{score:ransom?95:90,summary:p.join(' · '),data:{vendor:r.vendorProject,product:r.product,name:r.vulnerabilityName,added:r.dateAdded,due:r.dueDate,ransomware:ransom,description:cap(r.shortDescription||'',500)}});
+ }},
+{name:'epss',label:'EPSS',types:['cve'],weight:0.6,rate:[60,60],keyOptional:true,fields:[],
+ note:'Exploit prediction score from FIRST. No key.',browser:'likely',
+ web:i=>'https://api.first.org/data/v1/epss?cve='+encodeURIComponent(i.value),
+ async lookup(i){
+   const d=await okJson(await http(this,'https://api.first.org/data/v1/epss?cve='+encodeURIComponent(i.value)));
+   const r=(d.data||[])[0];if(!r)return NOTFOUND('no EPSS score');
+   const c=+r.epss,pc=+r.percentile;
+   return RES(true,{score:Math.round(c*100),summary:(c*100).toFixed(1)+'% chance of exploitation in 30 days (percentile '+Math.round(pc*100)+'%)',data:{epss:c,percentile:pc,date:r.date}});
  }},
 {name:'pdns',label:'Passive DNS',types:['domain','ipv4','ipv6'],weight:0.5,rate:[10,60],keyOptional:true,
  fields:[{name:'api_key',label:'Argus API key',secret:true,required:false,hint:'Optional: lifts the public limits (10 a minute, 1,000 a day)'}],
@@ -4404,7 +4444,7 @@ function trKeepNow(){
   if(!stSet('triage',{...k,slim:2,results:[],unfinished:null},'session'))stDel('triage','session');
 }
 function trClean(list){   /* results from a file or from storage: known types and verdicts only */
-  if(!Array.isArray(list)||!list.every(x=>x&&typeof x.ioc==='string'&&VERDICTS.includes(x.verdict)&&OC_TYPES[x.type]))throw 0;
+  if(!Array.isArray(list)||!list.every(x=>x&&typeof x.ioc==='string'&&VERDICTS.includes(x.verdict)&&(OC_TYPES[x.type]||x.type==='cve')))throw 0;
   return list.map(x=>({...x,score:+x.score||0,reasons:Array.isArray(x.reasons)?x.reasons.map(String):[],
     sources:Object.fromEntries(Object.entries(x.sources||{}).filter(([,s])=>s&&typeof s==='object'))}));
 }
@@ -4604,7 +4644,7 @@ async function uuid5(ns,name){
 }
 function stixPattern(r){
   const v=r.ioc.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-  return {ipv4:`[ipv4-addr:value = '${v}']`,ipv6:`[ipv6-addr:value = '${v}']`,domain:`[domain-name:value = '${v}']`,
+  return {email:`[email-addr:value = '${v}']`,ipv4:`[ipv4-addr:value = '${v}']`,ipv6:`[ipv6-addr:value = '${v}']`,domain:`[domain-name:value = '${v}']`,
     url:`[url:value = '${v}']`,md5:`[file:hashes.MD5 = '${v}']`,sha1:`[file:hashes.'SHA-1' = '${v}']`,sha256:`[file:hashes.'SHA-256' = '${v}']`}[r.type];
 }
 function uuid4(){
@@ -4612,7 +4652,7 @@ function uuid4(){
   const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;const x=bytes2hex(b);
   return `${x.slice(0,8)}-${x.slice(8,12)}-${x.slice(12,16)}-${x.slice(16,20)}-${x.slice(20)}`;
 }
-const OC_TYPES={ipv4:'IPv4-Addr',ipv6:'IPv6-Addr',domain:'Domain-Name',url:'Url',md5:'StixFile',sha1:'StixFile',sha256:'StixFile'};
+const OC_TYPES={ipv4:'IPv4-Addr',ipv6:'IPv6-Addr',domain:'Domain-Name',url:'Url',md5:'StixFile',sha1:'StixFile',sha256:'StixFile',email:'Email-Addr'};
 const OC_EXTENSION='extension-definition--ea279b3e-5c71-4632-ac08-831c66a786ba';
 const indicatorId=async r=>'indicator--'+await uuid5(STIX_NS,r.type+':'+r.ioc);
 function ocExtensions(r,create){
@@ -4633,6 +4673,8 @@ async function trStix(rows=TR.results,opencti=false){
   const objs=[{type:'identity',spec_version:'2.1',id:idn,created:now,modified:now,name:'IntelScope',identity_class:'system'}];
   for(const r of rows){
     if(r.verdict!=='malicious'&&r.verdict!=='suspicious')continue;
+    if(r.type==='cve'){objs.push({type:'vulnerability',spec_version:'2.1',id:'vulnerability--'+await uuid5(STIX_NS,'vulnerability|'+r.ioc.toLowerCase()),created_by_ref:idn,
+      created:now,modified:now,name:r.ioc,description:(r.reasons||[]).join('; '),external_references:[{source_name:'cve',external_id:r.ioc}]});continue;}
     objs.push({type:'indicator',spec_version:'2.1',id:await indicatorId(r),created_by_ref:idn,
       created:now,modified:now,...indicatorFields(r),description:(r.reasons||[]).join('; '),
       ...(opencti?{extensions:ocExtensions(r,true)}:{confidence:r.score}),
@@ -4646,7 +4688,7 @@ const OC_TLP={CLEAR:['613f2e26-407d-48c7-9eca-b8e91df99dc9','white'],GREEN:['340
   AMBER:['f88d31f6-486f-44da-b317-01333bde0b82','amber'],RED:['5e57c739-391a-4eb3-b6be-7d15ca92d5ed','red']};
 const OC_ORDER=['CLEAR','GREEN','AMBER','AMBER+STRICT','RED'];
 const OC_HASH={md5:'MD5',sha1:'SHA-1',sha256:'SHA-256'};
-const OC_SCO={ipv4:'ipv4-addr',ipv6:'ipv6-addr',domain:'domain-name',url:'url'};
+const OC_SCO={ipv4:'ipv4-addr',ipv6:'ipv6-addr',domain:'domain-name',url:'url',email:'email-addr'};
 const OC_CONF={low:25,medium:50,high:75};
 const OC_KIND={ipv4:'IPv4 address',ipv6:'IPv6 address',domain:'Domain',url:'URL',hash:'File hash',asn:'AS number',indicator:'Indicator (tracked)',
   malware:'Malware','tool':'Tool','threat-actor':'Threat actor','intrusion-set':'Intrusion set',campaign:'Campaign','attack-pattern':'Attack pattern',
@@ -4737,7 +4779,7 @@ async function ocBundle(findings,o){
     if((orig.status||'active')!=='active'&&live.has(key(orig)))continue;
     const f={...orig};for(const k of Object.keys(meta))if(meta[k]&&!f[k])f[k]=meta[k];
     const verdict=f.verdict||'';
-    if(verdict==='benign'||f.allowlisted||!OC_TYPES[f.type])continue;
+    if(verdict==='benign'||f.allowlisted||(!OC_TYPES[f.type]&&f.type!=='cve'))continue;
     const lvl=f.tlp?String(f.tlp).toUpperCase():(o.tlp||'AMBER');
     if(!OC_ORDER.includes(lvl))throw new Error('unknown TLP '+lvl);
     const m=await mark(lvl);let who=author;
@@ -4745,6 +4787,11 @@ async function ocBundle(findings,o){
     const info=ocEnrichment(f);
     const status=f.status||'active';
     const labels=[...new Set([verdict?'intelscope:'+verdict:'intelscope:tracked',...(status==='false-positive'?['intelscope:false-positive']:[]),...info.labels])];
+    if(f.type==='cve'){   /* a vulnerability object, not an observable or indicator */
+      refs.push(add({type:'vulnerability',spec_version:'2.1',id:await id5('vulnerability','vulnerability|'+f.ioc.toLowerCase()),created_by_ref:who,created:ts,modified:ts,name:f.ioc,
+        description:[f.context,(f.reasons||[]).join('; ')].filter(Boolean).join(' | ').slice(0,2000),labels,object_marking_refs:m,external_references:[{source_name:'cve',external_id:f.ioc}]}));
+      continue;
+    }
     const hk=OC_HASH[f.type];
     const ob=hk?{type:'file',id:await sco('file',{hashes:{[hk]:f.ioc}}),hashes:{[hk]:f.ioc}}:{type:OC_SCO[f.type],id:await sco(OC_SCO[f.type],{value:f.ioc}),value:f.ioc};
     Object.assign(ob,{spec_version:'2.1',object_marking_refs:m,x_opencti_created_by_ref:who,x_opencti_labels:labels});
@@ -5616,8 +5663,8 @@ function ksRender(){
   tab('keys',TABS.keys);
 }
 async function ksTest(s){
-  const probe={ipv4:'8.8.8.8',domain:'example.com',url:'https://example.com/',sha256:'275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f'};
-  const type=['ipv4','domain','url','sha256'].find(t=>s.types.includes(t));
+  const probe={ipv4:'8.8.8.8',domain:'example.com',url:'https://example.com/',cve:'CVE-2021-44228',sha256:'275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f'};
+  const type=['ipv4','domain','url','sha256','cve'].find(t=>s.types.includes(t));
   const ioc={value:probe[type],type,original:probe[type]};
   if(!srcConfigured(s))return {ok:false,message:'a required field is empty'};
   if(s.name==='asn')ASNCACHE=null;
@@ -5878,7 +5925,7 @@ function wireOpenCTI(){
         return toast('Check the indicator values, types and scores before exporting.');
       unique.set(r.type+'|'+r.ioc,r);
     }
-    rows=[...unique.values()];
+    rows=[...unique.values()].filter(r=>r.type!=='cve');   /* this dialog adds indicators; CVEs go in the tracker bundle */
     if(!rows.length)return toast(manual?'Paste valid indicators first':'No malicious or suspicious indicators shown');
     $('#oc-source').textContent=manual?'Pasted values will be marked malicious without lookups or allowlist checks. Review every selection. '+
       (parsed.rejected.length?parsed.rejected.length+' unrecognised values skipped.':''):

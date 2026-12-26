@@ -9,7 +9,9 @@ from intelscope.providers.asn import ASNBlocklist
 from intelscope.providers.base import Field, Provider
 from intelscope.providers.bazaar import MalwareBazaar
 from intelscope.providers.censys import Censys
+from intelscope.providers.epss import EPSS
 from intelscope.providers.greynoise import GreyNoise
+from intelscope.providers.kev import KEV
 from intelscope.providers.opencti import OpenCTI
 from intelscope.providers.pdns import PassiveDNS
 from intelscope.providers.rdap import RDAP
@@ -22,7 +24,7 @@ from intelscope.providers.virustotal import VirusTotal
 REGISTRY: dict[str, type[Provider]] = {
     cls.name: cls
     for cls in (VirusTotal, AbuseIPDB, URLhaus, ThreatFox, MalwareBazaar, GreyNoise,
-                ShodanInternetDB, Censys, URLscan, OpenCTI, RDAP, PassiveDNS, ASNBlocklist)
+                ShodanInternetDB, Censys, URLscan, OpenCTI, RDAP, PassiveDNS, ASNBlocklist, KEV, EPSS)
 }
 
 ALIASES = {

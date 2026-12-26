@@ -16,7 +16,8 @@ See (hxxps[://]evil-login[.]eu/a?id=1). The loader calls System.Diagnostics.Proc
 and scans 45.83.65.0/24 using 8.8.8.8. "hxxp://evil-login[.]eu/<img/src=x/onerror=window.PWNED=1>"
 """
 TICKED = {"evil-login.eu", "c2.badhost.ua", "45.83.64.1", MD5, "https://evil-login.eu/a?id=1",
-          "http://evil-login.eu/<img/src=x/onerror=window.PWNED=1"}
+          "http://evil-login.eu/<img/src=x/onerror=window.PWNED=1",
+          "CVE-2024-3400", "billing@pay-portal.nl"}
 UNTICKED = {"https://www.vendor-blog.com/bluepier/", "run.sh", "4.2.1.3", "8.8.8.8", "pay-portal.nl"}
 TRACK = "([items, o]) => tkAddMany(items, o)"
 
@@ -127,7 +128,7 @@ def test_paths_ranges_and_mail_are_told_apart(page):  # noqa: F811
     page.goto(PAGE)
     text = "hxxp://45.83.64[.]9/22 45.83.64[.]9/12.exe 45.83.65.0/24. evil[.]com/@user a@corp.local icon@2x.png"
     items, ranges, mail = scan(page, text)
-    assert items == ["http://45.83.64.9/22", "http://45.83.64.9/12.exe", "http://evil.com/@user", "corp.local"]
+    assert items == ["http://45.83.64.9/22", "http://45.83.64.9/12.exe", "http://evil.com/@user", "corp.local", "a@corp.local"]
     assert ranges == ["45.83.65.0/24"] and mail == ["a@corp.local"]
 
 

@@ -49,6 +49,9 @@ _TRAILING = ")]}>\"'`*,;.!?…" + _CURLY
 _URL_TRAILING = "\"'`*,;.!…" + _CURLY
 _CLOSERS = {")": "(", "]": "[", "}": "{", ">": "<"}
 _HOST_PART = re.compile(r"^([a-z][a-z0-9+.-]*://(?:[^/?#@]*@)?)?([^/?#:@\[\]]+)(.*)$", re.I | re.S)
+_CVE_RE = re.compile(r"^cve-\d{4}-\d{4,7}$", re.I)
+_AT_RE = re.compile(r"\[\s*(?:@|at)\s*\]|\(\s*(?:@|at)\s*\)|\{\s*(?:@|at)\s*\}", re.I)
+_LOCAL_RE = re.compile(r"^[a-z0-9._%+=-]{1,64}$", re.I)
 _INLINE_COMMENT = re.compile(r"\s#")
 # "[2001:db8::1]:443", after the leading bracket may already have been trimmed off.
 _BRACKET_PORT = re.compile(r"^\[?([0-9a-fA-F.]*:[0-9a-fA-F.]*:[0-9a-fA-F:.]*)\]:(\d{1,5})$")
@@ -149,6 +152,18 @@ def _url(value: str, original: str) -> IOC | None:
     return IOC(value, IOCType.URL, original) if usable else None
 
 
+def _email(value: str, original: str) -> IOC | None:
+    """"bad[at]evil[.]test" or "mailto:bad@evil.test" -> "bad@evil.test"."""
+    value = _AT_RE.sub("@", value)
+    if value[:7].lower() == "mailto:":
+        value = value[7:]
+    local, at, host = value.partition("@")
+    if not at or not _LOCAL_RE.match(local):
+        return None
+    host = _ascii_host(host).lower().rstrip(".")
+    return IOC(f"{local.lower()}@{host}", IOCType.EMAIL, original) if _is_domain(host) else None
+
+
 def classify(raw: str) -> IOC | None:
     """Return a normalised IOC, or None if the string is not a supported indicator."""
     original = raw.strip()
@@ -158,6 +173,12 @@ def classify(raw: str) -> IOC | None:
 
     if _SCHEME_RE.match(value):
         return _url(value, original)
+
+    if _CVE_RE.match(value):
+        return IOC(value.upper(), IOCType.CVE, original)
+    email = _email(value, original)
+    if email:
+        return email
 
     try:
         ip = ipaddress.ip_address(value.strip("[]"))

@@ -32,6 +32,7 @@ OPENCTI_EXTENSION = "extension-definition--ea279b3e-5c71-4632-ac08-831c66a786ba"
 OPENCTI_TYPES = {
     "ipv4": "IPv4-Addr", "ipv6": "IPv6-Addr", "domain": "Domain-Name", "url": "Url",
     "md5": "StixFile", "sha1": "StixFile", "sha256": "StixFile",
+    "email": "Email-Addr",
 }
 
 # Malicious is shown as a triforce in HTML: one fixed-size icon, so it cannot overflow the pill.
@@ -161,6 +162,10 @@ def pattern_for(ioc_type: str, value: str) -> str:
         return f"[domain-name:value = '{v}']"
     if t is IOCType.URL:
         return f"[url:value = '{v}']"
+    if t is IOCType.EMAIL:
+        return f"[email-addr:value = '{v}']"
+    if t is IOCType.CVE:
+        raise ValueError("a CVE is a vulnerability, not an indicator pattern")
     hash_key = {IOCType.MD5: "MD5", IOCType.SHA1: "'SHA-1'", IOCType.SHA256: "'SHA-256'"}[t]
     return f"[file:hashes.{hash_key} = '{v}']"
 
@@ -187,6 +192,20 @@ def to_stix(
     ]
     for item in items:
         if item.verdict not in include:
+            continue
+        if item.ioc.type is IOCType.CVE:
+            cve = item.ioc.value
+            objects.append({
+                "type": "vulnerability",
+                "spec_version": "2.1",
+                "id": f"vulnerability--{uuid.uuid5(STIX_NAMESPACE, 'vulnerability|' + cve.lower())}",
+                "created_by_ref": identity_id,
+                "created": ts,
+                "modified": ts,
+                "name": cve,
+                "description": "; ".join(item.reasons),
+                "external_references": [{"source_name": "cve", "external_id": cve}],
+            })
             continue
         profile: dict[str, object] = {"confidence": item.score}
         if opencti:

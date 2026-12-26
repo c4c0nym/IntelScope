@@ -74,7 +74,7 @@ class RDAP(Provider):
     key_required = False
     settable = False
     note = "Domain registration age and registrar. No key needed."
-    supports = frozenset({IOCType.DOMAIN})
+    supports = frozenset({IOCType.DOMAIN, IOCType.EMAIL})
     rate_limit = (20, 60.0)
     weight = 0.6
     BASE = "https://rdap.org/domain"
@@ -82,7 +82,9 @@ class RDAP(Provider):
     def _lookup(self, ioc: IOC) -> ProviderResult:
         doc: dict[str, Any] | None = None
         queried = ""
-        for attempt, name in enumerate(candidates(ioc.value)):
+        # for a mail address only the domain leaves this machine
+        domain = ioc.value.rsplit("@", 1)[-1]
+        for attempt, name in enumerate(candidates(domain)):
             if attempt:
                 self.limiter.wait()  # every request counts, not just the first
             resp = self.session.get(f"{self.BASE}/{name}", headers={"Accept": "application/rdap+json"},
@@ -115,7 +117,9 @@ class RDAP(Provider):
             parts.append("registration date not published")
         if registrar:
             parts.append(registrar)
-        if queried != ioc.value:
+        if ioc.type is IOCType.EMAIL:
+            parts.insert(0, f"mail domain {domain}")
+        if queried != domain:
             parts.append(f"parent domain {queried}")
         return self._result(
             score=score,

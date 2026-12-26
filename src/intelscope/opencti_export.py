@@ -164,7 +164,9 @@ def _observable(ioc_type: str, value: str, marks: list[str], ts: str, author: st
     return obj
 
 
-_SCO_KIND = {"ipv4": "ipv4-addr", "ipv6": "ipv6-addr", "domain": "domain-name", "url": "url"}
+_SCO_KIND = {
+    "ipv4": "ipv4-addr", "ipv6": "ipv6-addr", "domain": "domain-name", "url": "url", "email": "email-addr",
+}
 _TLP_ORDER = ["CLEAR", "GREEN", "AMBER", "AMBER+STRICT", "RED"]
 
 
@@ -273,7 +275,7 @@ def to_opencti(
             if val and not f.get(key):
                 f[key] = val
         verdict, status = f.get("verdict") or "", f.get("status") or "active"
-        if verdict == "benign" or f.get("allowlisted") or f["type"] not in OPENCTI_TYPES:
+        if verdict == "benign" or f.get("allowlisted") or f["type"] not in (*OPENCTI_TYPES, "cve"):
             continue
         level = _tlp(f["tlp"]) if f.get("tlp") else default_tlp
         marks = mark(level)
@@ -298,6 +300,22 @@ def to_opencti(
                 *info["labels"],
             ])
         )
+        if ioc_type == "cve":  # a vulnerability object, not an observable or indicator
+            text = " | ".join(x for x in (f.get("context"), "; ".join(f.get("reasons") or [])) if x)
+            report_refs.append(b.add({
+                "type": "vulnerability",
+                "spec_version": "2.1",
+                "id": _uuid5("vulnerability", "vulnerability|" + value.lower()),
+                "created_by_ref": who,
+                "created": b.ts,
+                "modified": b.ts,
+                "name": value,
+                "description": text[:2000],
+                "labels": labels,
+                "object_marking_refs": marks,
+                "external_references": [{"source_name": "cve", "external_id": value}],
+            }))
+            continue
         obs = _observable(ioc_type, value, marks, b.ts, who)
         obs["x_opencti_labels"] = labels
         score = f.get("score")

@@ -15,6 +15,8 @@ class IOCType(str, Enum):
     MD5 = "md5"
     SHA1 = "sha1"
     SHA256 = "sha256"
+    EMAIL = "email"
+    CVE = "cve"
 
     @property
     def is_ip(self) -> bool:
