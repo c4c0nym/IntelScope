@@ -127,7 +127,10 @@ class _Bundle:
         have = self.objects.get(obj["id"])
         if have is None:
             self.objects[obj["id"]] = obj
-        else:  # same object seen twice: keep the first, merge labels
+        else:  # same object seen twice: keep the first (the strictest label), merge labels and context
+            more = obj.get("description", "")
+            if obj["type"] == "indicator" and more and more not in have.get("description", ""):
+                have["description"] = " | ".join(x for x in (have.get("description"), more) if x)[:2000]
             for key in ("labels", "x_opencti_labels"):
                 if key in obj:
                     have[key] = sorted(set(have.get(key, [])) | set(obj[key]))
@@ -267,7 +270,9 @@ def to_opencti(
     # The same indicator from two sources is one object: it is only revoked when no row still follows it.
     live = {(f["type"], f["ioc"]) for f in findings
             if (f.get("status") or "active") == "active" and not f.get("observable_only")}
-    for original in findings:
+    # Strictest label first: a shared object is created once, so it must get the highest TLP of its rows.
+    rank = {level: n for n, level in enumerate(_TLP_ORDER)}
+    for original in sorted(findings, key=lambda f: -rank[_tlp(f["tlp"]) if f.get("tlp") else default_tlp]):
         if (original.get("status") or "active") != "active" and (original["type"], original["ioc"]) in live:
             continue
         f = dict(original)
