@@ -509,6 +509,15 @@ indicators. The dashboard and the command line build the same bundle. Written ag
 - Email addresses are read defanged too (`bad[at]evil[.]test`). RDAP only receives the domain; OpenCTI, your own platform, receives the full address.
 - CVEs are scored from CISA KEV and EPSS. For a CVE, *malicious* means "exploited, act on it". STIX and OpenCTI exports write it as a vulnerability object, not an indicator.
 
+## Case tracker
+
+Dashboard only, under **Case work**. One entry per victim incident: victim, campaign (optional), intrusion, detection and reported dates, indicators, context and TLP.
+
+- **Timeline** orders victims per campaign by intrusion date and counts days to detect and to report.
+- **Shared indicators** lists what two or more victims have in common.
+- **Export to Excel** writes sheets for incidents, indicators, timeline and shared indicators, with indicators defanged. Limit the rows by TLP before sharing.
+- Entries stay in the browser (and in its backup file). Victim names are never sent to a lookup source.
+
 ## How it works
 
 ```

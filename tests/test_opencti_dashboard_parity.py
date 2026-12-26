@@ -31,6 +31,8 @@ FINDINGS = [
     {"ioc": "http://x.test/a'b\\c ünï", "type": "url", "verdict": "malicious", "score": 70, "reasons": []},
     {"ioc": "unknown.test", "type": "domain", "verdict": "unknown", "score": 0, "reasons": []},
     {"ioc": "8.8.8.8", "type": "ipv4", "verdict": "benign", "score": 0, "allowlisted": True, "reasons": []},
+    {"ioc": "shared.test", "type": "domain", "verdict": "", "score": None, "reasons": [], "tlp": "GREEN", "context": "a"},
+    {"ioc": "shared.test", "type": "domain", "verdict": "", "score": None, "reasons": [], "tlp": "RED", "context": "b"},
     {"ioc": "bad@evil.test", "type": "email", "verdict": "malicious", "score": 75, "reasons": ["seen"]},
     {"ioc": "CVE-2021-44228", "type": "cve", "verdict": "malicious", "score": 100, "reasons": ["kev"]},
     {"ioc": "2001:db8::1", "type": "ipv6", "verdict": "suspicious", "score": 30, "reasons": ["x"]},

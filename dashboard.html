@@ -642,6 +642,7 @@ input.sw2:checked::after{transform:translateX(15px);background:var(--paper)}
       <button data-go="note" data-ic="note">Ransom note triage</button>
       <button data-go="lab" data-ic="flask">Artifact lab</button>
       <button data-go="crypto" data-ic="coin">Crypto trail</button>
+      <button data-go="cases" data-ic="steps">Case tracker</button>
       <button data-go="case" data-ic="folder">Case file</button>
     </nav>
   </div>
@@ -1320,6 +1321,53 @@ input.sw2:checked::after{transform:translateX(15px);background:var(--paper)}
   </section>
 
   <!-- 13 CASE -->
+  <section class="view" id="v-cases">
+    <div class="vhead"><span class="kicker" data-ic="steps"></span><h2>Case tracker</h2></div>
+    <p class="vsub">One row per victim incident: who was hit, when, in which campaign, and with which indicators. See who was first and what victims share.</p>
+    <div class="banner"><b>Kept in this browser</b> Victim names stay in this browser and are never sent to a lookup source. They are in the Excel export and in the backup file, so handle those at the label shown.</div>
+    <div class="tabs" role="tablist" data-tabs="cases" aria-label="Case tracker">
+      <button role="tab" type="button" id="tab-cases-list" data-tab="list" data-ic="list" aria-controls="pan-cases-list">Incidents</button>
+      <button role="tab" type="button" id="tab-cases-add" data-tab="add" data-ic="plus" aria-controls="pan-cases-add">Add or edit</button>
+      <button role="tab" type="button" id="tab-cases-time" data-tab="time" data-ic="steps" aria-controls="pan-cases-time">Timeline</button>
+      <button role="tab" type="button" id="tab-cases-shared" data-tab="shared" data-ic="swap" aria-controls="pan-cases-shared">Shared indicators</button>
+    </div>
+    <div role="tabpanel" id="pan-cases-list" data-panel="cases:list" aria-labelledby="tab-cases-list">
+      <div class="card" style="overflow-x:auto">
+        <div class="tkform">
+          <div class="wide"><label for="ca-search">Search victim, campaign, indicator or context</label><input class="t" id="ca-search" autocomplete="off"></div>
+          <div><label for="ca-max">Excel export: rows up to</label><select class="t" id="ca-max"><option value="">All rows</option><option>CLEAR</option><option>GREEN</option><option>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select></div>
+        </div>
+        <div class="row"><button class="btn p" data-ic="download" id="ca-xlsx">Export to Excel</button></div>
+        <table class="tb" id="ca-table"><thead><tr><th>Victim</th><th>Campaign</th><th>Intrusion</th><th>Detected</th><th>Reported</th><th>TLP</th><th>Indicators</th><th>Context</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div role="tabpanel" id="pan-cases-add" data-panel="cases:add" aria-labelledby="tab-cases-add" hidden>
+      <div class="card">
+        <h3><span class="dot"></span><span id="ca-title">Add incident</span></h3>
+        <div class="tkform">
+          <div class="wide"><label for="ca-victim">Victim name</label><input class="t" id="ca-victim" maxlength="200" autocomplete="off"></div>
+          <div class="wide"><label for="ca-campaign">Campaign (optional)</label><input class="t" id="ca-campaign" maxlength="200" list="ca-campaigns" autocomplete="off"><datalist id="ca-campaigns"></datalist></div>
+          <div><label for="ca-intrusion">Intrusion date</label><input class="t" type="date" id="ca-intrusion"></div>
+          <div><label for="ca-detected">Detection date</label><input class="t" type="date" id="ca-detected"></div>
+          <div><label for="ca-reported">Reported date</label><input class="t" type="date" id="ca-reported"></div>
+          <div><label for="ca-tlp">TLP</label><select class="t" id="ca-tlp"><option>CLEAR</option><option>GREEN</option><option selected>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select></div>
+        </div>
+        <label class="f" for="ca-iocs">Indicators (one per line, or paste report text)</label>
+        <textarea class="t" id="ca-iocs" style="min-height:110px" spellcheck="false"></textarea>
+        <label class="f" for="ca-context">Context</label>
+        <textarea class="t" id="ca-context" maxlength="4000" style="min-height:70px"></textarea>
+        <div class="row"><button class="btn p" data-ic="plus" id="ca-save">Save incident</button><button class="btn q" data-ic="x" id="ca-cancel">Clear</button></div>
+      </div>
+    </div>
+    <div role="tabpanel" id="pan-cases-time" data-panel="cases:time" aria-labelledby="tab-cases-time" hidden>
+      <div id="ca-timeline"></div>
+    </div>
+    <div role="tabpanel" id="pan-cases-shared" data-panel="cases:shared" aria-labelledby="tab-cases-shared" hidden>
+      <div class="card" style="overflow-x:auto"><p class="note">Indicators seen at two or more victims.</p>
+        <table class="tb" id="ca-shared"><thead><tr><th>Indicator</th><th>Type</th><th>Victims, earliest first</th><th>Campaigns</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
   <section class="view" id="v-case">
     <div class="vhead"><span class="kicker" data-ic="folder"></span><h2>Case file</h2></div>
     <p class="vsub">A working log for the case. It is kept in this browser, so it survives a refresh, but export it before you hand over or switch computers.</p>
@@ -2023,7 +2071,7 @@ function railOpen(open){   /* phones only: the button is hidden on a wide screen
 }
 /* ---------------- tabs ----------------
    Panels carry data-panel="group:name". The open tab is remembered for this browser tab. */
-const TABS={triage:'results',tracker:'list',keys:'sources'};
+const TABS={triage:'results',tracker:'list',keys:'sources',cases:'list'};
 function tab(group,name){
   const btns=$$(`[data-tabs="${group}"] [data-tab]`);
   if(!btns.some(b=>b.dataset.tab===name))return;
@@ -2051,6 +2099,165 @@ function tabWire(){
   });
 }
 $('#railbtn').addEventListener('click',()=>railOpen(!$('.rail').classList.contains('open')));
+/* ---------------- case tracker: victim incidents, timeline, overlap, Excel ---------------- */
+const CA={editing:null,armed:null};
+function caDoc(){const d=stGet('cases',null);return d&&Array.isArray(d.rows)?d:{next_id:1,rows:[]};}
+/* rebuilds a row from untrusted input (form, backup file): throws if it cannot be kept */
+function caClean(r){
+  const victim=String(r.victim||'').trim().slice(0,200);if(!victim)throw new Error('a victim name is needed');
+  const date=v=>String(v||'').trim()?normDate(v):'';
+  const seen=new Set(),iocs=[];
+  for(const x of Array.isArray(r.indicators)?r.indicators:[]){
+    const i=x&&typeof x.ioc==='string'?tiClassify(x.ioc):null;
+    if(i&&!seen.has(i.type+'|'+i.value)){seen.add(i.type+'|'+i.value);iocs.push({ioc:i.value,type:i.type});}
+  }
+  return {victim,campaign:String(r.campaign||'').trim().slice(0,200),intrusion:date(r.intrusion),detected:date(r.detected),reported:date(r.reported),
+    tlp:normTlp(r.tlp),context:String(r.context||'').trim().slice(0,4000),indicators:iocs};
+}
+function cleanCases(d){
+  const out={next_id:1,rows:[]};
+  for(const r of Array.isArray(d&&d.rows)?d.rows:[])try{out.rows.push(Object.assign({id:out.next_id},caClean(r)));out.next_id++;}catch(e){}
+  return out;
+}
+/* plain indicator lists are taken as they are; report text goes through the reader, which leaves out victim and vendor noise */
+function caParse(text){
+  const plain=tiParse(text);
+  if(!plain.rejected.length)return {iocs:plain.iocs,left:[]};
+  const scan=rpScan(text);
+  return {iocs:scan.items.filter(f=>f.on).map(f=>f.ioc),
+    left:scan.items.filter(f=>!f.on).map(f=>f.ioc.value).concat(scan.other['IP range']||[])};
+}
+const caWhen=r=>r.intrusion||r.detected||r.reported||'9999-99-99';
+const caSorted=rows=>[...rows].sort((a,b)=>caWhen(a).localeCompare(caWhen(b))||a.victim.localeCompare(b.victim));
+const caDays=(a,b)=>a&&b?Math.round((Date.parse(b)-Date.parse(a))/864e5):null;
+function caShared(rows){
+  const m=new Map();
+  for(const r of caSorted(rows))for(const i of r.indicators){
+    const k=i.type+'|'+i.ioc,e=m.get(k)||{ioc:i.ioc,type:i.type,rows:[]};e.rows.push(r);m.set(k,e);
+  }
+  return [...m.values()].filter(e=>new Set(e.rows.map(r=>r.victim.toLowerCase())).size>1);
+}
+function caGroups(rows){
+  const g=new Map();
+  for(const r of caSorted(rows)){const k=r.campaign.toLowerCase();if(!g.has(k))g.set(k,{name:r.campaign||'No campaign set',rows:[]});g.get(k).rows.push(r);}
+  return [...g.values()];
+}
+const caPill=t=>'<b>TLP:'+esc(t)+'</b>';
+function caRender(){
+  const all=caDoc().rows,q=$('#ca-search').value.trim().toLowerCase();
+  const rows=caSorted(all).filter(r=>!q||[r.victim,r.campaign,r.context,...r.indicators.map(i=>i.ioc)].join('\n').toLowerCase().includes(q));
+  $('#ca-table tbody').innerHTML=rows.map(r=>'<tr data-id="'+r.id+'"><td>'+esc(r.victim)+'</td><td>'+esc(r.campaign||'—')+'</td><td>'+(r.intrusion||'—')+
+    '</td><td>'+(r.detected||'—')+'</td><td>'+(r.reported||'—')+'</td><td>'+caPill(r.tlp)+'</td><td>'+
+    (r.indicators.length?'<details><summary>'+r.indicators.length+'</summary>'+r.indicators.map(i=>'<code>'+esc(tkDefang(i.ioc))+'</code>').join('<br>')+'</details>':'0')+
+    '</td><td>'+esc(r.context)+'</td><td><button class="btn q" data-ca="edit">Edit</button> <button class="btn q dz" data-ca="del">'+(CA.armed===r.id?'Confirm delete':'Delete')+'</button></td></tr>').join('')
+    ||'<tr><td colspan="9">'+(all.length?'Nothing matches.':'No incidents yet. Add one under Add or edit.')+'</td></tr>';
+  $('#ca-campaigns').innerHTML=[...new Set(all.map(r=>r.campaign).filter(Boolean))].map(c=>'<option value="'+esc(c)+'">').join('');
+  $('#ca-timeline').innerHTML=caGroups(all).map(g=>'<div class="card" style="margin-bottom:12px;overflow-x:auto"><h3><span class="dot"></span>'+esc(g.name)+'</h3>'+
+    '<table class="tb"><thead><tr><th>#</th><th>Intrusion</th><th>Victim</th><th>Days to detect</th><th>Detected</th><th>Days to report</th><th>Reported</th><th>TLP</th></tr></thead><tbody>'+
+    g.rows.map((r,n)=>{const d=caDays(r.intrusion,r.detected),p=caDays(r.detected,r.reported);
+      return '<tr><td>'+(r.intrusion?(n?n+1:'1 · first'):'?')+'</td><td>'+(r.intrusion||'unknown')+'</td><td>'+esc(r.victim)+'</td><td>'+(d===null?'—':d<0?'check dates':d)+
+        '</td><td>'+(r.detected||'—')+'</td><td>'+(p===null?'—':p<0?'check dates':p)+'</td><td>'+(r.reported||'—')+'</td><td>'+caPill(r.tlp)+'</td></tr>';}).join('')+
+    '</tbody></table></div>').join('')||'<div class="card"><p class="note">No incidents yet.</p></div>';
+  $('#ca-shared tbody').innerHTML=caShared(all).map(e=>'<tr><td><code>'+esc(tkDefang(e.ioc))+'</code></td><td>'+e.type+'</td><td>'+
+    e.rows.map(r=>esc(r.victim)+' ('+(r.intrusion||'date unknown')+')').join('<br>')+'</td><td>'+
+    esc([...new Set(e.rows.map(r=>r.campaign||'none'))].join(', '))+'</td></tr>').join('')||'<tr><td colspan="4">No indicator is shared between victims.</td></tr>';
+}
+function caForm(r){
+  CA.editing=r?r.id:null;$('#ca-title').textContent=r?'Edit incident':'Add incident';
+  for(const k of ['victim','campaign','intrusion','detected','reported','context'])$('#ca-'+k).value=r?r[k]:'';
+  $('#ca-tlp').value=r?r.tlp:'AMBER';
+  $('#ca-iocs').value=r?r.indicators.map(i=>i.ioc).join('\n'):'';
+}
+function caSave(){
+  const got=caParse($('#ca-iocs').value);let row;
+  try{row=caClean({victim:$('#ca-victim').value,campaign:$('#ca-campaign').value,intrusion:$('#ca-intrusion').value,detected:$('#ca-detected').value,
+    reported:$('#ca-reported').value,tlp:$('#ca-tlp').value,context:$('#ca-context').value,indicators:got.iocs.map(i=>({ioc:i.value}))});}
+  catch(e){return toast(e.message);}
+  const d=caDoc(),at=d.rows.findIndex(r=>r.id===CA.editing);
+  if(at<0)d.rows.push(Object.assign({id:d.next_id++},row));else d.rows[at]=Object.assign({id:CA.editing},row);
+  if(!stSet('cases',d))return toast('Browser storage is full or blocked: the incident was not saved');
+  caForm(null);caRender();tab('cases','list');
+  toast('Saved '+row.indicators.length+' indicator(s)'+(got.left.length?', left out: '+got.left.slice(0,3).join(', ')+(got.left.length>3?' …':''):''));
+}
+
+/* A minimal .xlsx writer: an uncompressed zip of XML. Every text is an inline string, so nothing is ever read as a formula. */
+const CRC=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+function zipStore(files){
+  const enc=new TextEncoder(),parts=[],dir=[];let off=0;
+  const le=(...f)=>{const a=[];for(const [v,n] of f)for(let i=0;i<n;i++)a.push((v>>>(8*i))&255);return new Uint8Array(a);};
+  for(const [name,text] of files){
+    const nm=enc.encode(name),data=enc.encode(text);let c=0xffffffff;for(const b of data)c=CRC[(c^b)&255]^(c>>>8);c=(c^0xffffffff)>>>0;
+    const common=[[20,2],[0x800,2],[0,2],[0,2],[33,2],[c,4],[data.length,4],[data.length,4],[nm.length,2],[0,2]];
+    parts.push(le([0x04034b50,4],...common),nm,data);
+    dir.push(le([0x02014b50,4],[20,2],...common,[0,2],[0,2],[0,2],[0,4],[off,4]),nm);
+    off+=30+nm.length+data.length;
+  }
+  const size=dir.reduce((n,p)=>n+p.length,0);
+  return new Blob([...parts,...dir,le([0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[size,4],[off,4],[0,2])],
+    {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xmlEsc=s=>String(s).replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function xlsxSheet(widths,rows){
+  const col=n=>String.fromCharCode(65+n);
+  const cell=(v,r,c)=>{
+    const ref=col(c)+(r+1),head=r===0?' s="1"':'';
+    if(typeof v==='number')return '<c r="'+ref+'"><v>'+v+'</v></c>';
+    if(v&&v.date)return '<c r="'+ref+'" s="2"><v>'+(Date.parse(v.date)/864e5+25569)+'</v></c>';
+    const t=v&&v.date===''?'':String(v==null?'':v).slice(0,32000);
+    return '<c r="'+ref+'" t="inlineStr"'+(head||' s="3"')+'><is><t xml:space="preserve">'+xmlEsc(t)+'</t></is></c>';
+  };
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>'+
+    widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+
+    rows.map((row,r)=>'<row r="'+(r+1)+'">'+row.map((v,c)=>cell(v,r,c)).join('')+'</row>').join('')+'</sheetData>'+
+    (rows.length>1?'<autoFilter ref="A1:'+col(widths.length-1)+rows.length+'"/>':'')+'</worksheet>';
+}
+function caWorkbook(rows){
+  const d=v=>({date:v}),num=v=>v===null?'':v,sorted=caSorted(rows);
+  const top=rows.reduce((t,r)=>TLP_RANK[r.tlp]>TLP_RANK[t]?r.tlp:t,'CLEAR');
+  const sheets=[
+    ['Incidents',[30,24,14,14,14,14,14,14,16,60,60],[['Victim','Campaign','Intrusion date','Detection date','Reported date','Days to detect','Days to report','TLP','Indicator count','Indicators','Context'],
+      ...sorted.map(r=>[r.victim,r.campaign,d(r.intrusion),d(r.detected),d(r.reported),num(caDays(r.intrusion,r.detected)),num(caDays(r.detected,r.reported)),'TLP:'+r.tlp,r.indicators.length,
+        r.indicators.map(i=>tkDefang(i.ioc)).join('\n'),r.context])]],
+    ['Indicators',[60,10,30,24,14,14],[['Indicator','Type','Victim','Campaign','Intrusion date','TLP'],
+      ...sorted.flatMap(r=>r.indicators.map(i=>[tkDefang(i.ioc),i.type,r.victim,r.campaign,d(r.intrusion),'TLP:'+r.tlp]))]],
+    ['Timeline',[24,8,14,30,14,14,14],[['Campaign','Order','Intrusion date','Victim','Detection date','Reported date','TLP'],
+      ...caGroups(rows).flatMap(g=>g.rows.map((r,n)=>[g.name,r.intrusion?n+1:'',d(r.intrusion),r.victim,d(r.detected),d(r.reported),'TLP:'+r.tlp]))]],
+    ['Shared indicators',[60,10,60,30,14],[['Indicator','Type','Victims, earliest first','Campaigns','TLP'],
+      ...caShared(rows).map(e=>[tkDefang(e.ioc),e.type,[...new Set(e.rows.map(r=>r.victim))].join('\n'),[...new Set(e.rows.map(r=>r.campaign||'none'))].join('\n'),
+        'TLP:'+e.rows.reduce((t,r)=>TLP_RANK[r.tlp]>TLP_RANK[t]?r.tlp:t,'CLEAR')])]],
+    ['About',[24,70],[['Handling','TLP:'+top],['Note','Handle the whole workbook at this label. Indicators are defanged.'],['Exported',today()],['Incidents',rows.length],['Tool','IntelScope '+APP_VERSION]]]];
+  const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',hdr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const type=(p,t)=>'<Override PartName="/xl/'+p+'" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+t+'+xml"/>';
+  return zipStore([
+    ['[Content_Types].xml',hdr+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+      type('workbook.xml','sheet.main')+type('styles.xml','styles')+sheets.map((s,i)=>type('worksheets/sheet'+(i+1)+'.xml','worksheet')).join('')+'</Types>'],
+    ['_rels/.rels',hdr+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+R+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml',hdr+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+R+'"><sheets>'+sheets.map((s,i)=>'<sheet name="'+s[0]+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels',hdr+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+R+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+
+      '<Relationship Id="rId'+(sheets.length+1)+'" Type="'+R+'/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml',hdr+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf><xf applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+    ...sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',xlsxSheet(s[1],s[2])])]);
+}
+function caWire(){
+  $('#ca-save').addEventListener('click',caSave);
+  $('#ca-cancel').addEventListener('click',()=>caForm(null));
+  $('#ca-search').addEventListener('input',caRender);
+  $('#ca-table').addEventListener('click',ev=>{
+    const b=ev.target.closest('[data-ca]');if(!b)return;
+    const id=+b.closest('tr').dataset.id,d=caDoc(),r=d.rows.find(x=>x.id===id);if(!r)return;
+    if(b.dataset.ca==='edit'){CA.armed=null;caForm(r);tab('cases','add');return;}
+    if(CA.armed!==id){CA.armed=id;caRender();return;}
+    CA.armed=null;d.rows=d.rows.filter(x=>x.id!==id);stSet('cases',d);if(CA.editing===id)caForm(null);caRender();
+  });
+  $('#ca-xlsx').addEventListener('click',()=>{
+    const max=$('#ca-max').value,rows=caDoc().rows.filter(r=>!max||TLP_RANK[r.tlp]<=TLP_RANK[max]);
+    if(!rows.length)return toast('No incidents to export');
+    dl('intelscope-cases-'+today()+'.xlsx',caWorkbook(rows));
+  });
+  caRender();
+}
+
 function go(id){
   $$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
   $$('[data-nav] button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
@@ -2061,6 +2268,7 @@ function go(id){
   if(id==='graph'&&typeof GX!=='undefined')GX.show(true,true);
   if(id==='map'&&typeof drawMap==='function')drawMap();
   if(id==='tracker'&&typeof tkLoad==='function')tkLoad();
+  if(id==='cases')caRender();
   if(id==='keys'&&typeof ksLoad==='function')ksLoad();
   if(id==='triage'&&typeof trSourcesRender==='function'){trSourcesRender();trRender();}
 }
@@ -4762,7 +4970,8 @@ async function ocBundle(findings,o){
   const objs=new Map(),add=ob=>{
     const have=objs.get(ob.id);
     if(!have)objs.set(ob.id,ob);
-    else for(const k of ['labels','x_opencti_labels'])if(ob[k])have[k]=[...new Set([...(have[k]||[]),...ob[k]])].sort();   /* seen twice: keep the first, merge labels */
+    else if(ob.type==='indicator'&&ob.description&&!(have.description||'').includes(ob.description))have.description=[have.description,ob.description].filter(Boolean).join(' | ').slice(0,2000);
+    if(have)for(const k of ['labels','x_opencti_labels'])if(ob[k])have[k]=[...new Set([...(have[k]||[]),...ob[k]])].sort();   /* seen twice: keep the first, merge labels */
     return ob.id;};
   const related=o.related!==false;
   const author=add({type:'identity',spec_version:'2.1',id:await id5('identity','intelscope'),created:ts,modified:ts,name:'IntelScope',identity_class:'system',description:'IntelScope '+APP_VERSION});
@@ -4775,7 +4984,9 @@ async function ocBundle(findings,o){
   const refs=[],meta=o.meta||{},indIds=new Map();
   /* the same indicator from two sources is one object: it is only revoked when no row still follows it */
   const key=f=>f.type+'|'+f.ioc,live=new Set(findings.filter(f=>(f.status||'active')==='active'&&!f.observable_only).map(key));
-  for(const orig of findings){
+  /* strictest label first: a shared object is created once, so it must get the highest TLP of its rows */
+  const tlpRank=f=>OC_ORDER.indexOf(String(f.tlp||o.tlp||'AMBER').toUpperCase());
+  for(const orig of [...findings].sort((a,b)=>tlpRank(b)-tlpRank(a))){
     if((orig.status||'active')!=='active'&&live.has(key(orig)))continue;
     const f={...orig};for(const k of Object.keys(meta))if(meta[k]&&!f[k])f[k]=meta[k];
     const verdict=f.verdict||'';
@@ -5764,6 +5975,7 @@ function cleanBackup(raw){
     const k=full.slice(STORE_PREFIX.length);let v;try{v=JSON.parse(text);}catch(e){continue;}
     if(v===null||v===undefined)continue;
     if(k==='tracker'){data[k]=cleanTracker(v);about.push(plural(data[k].entries.length,'tracked indicator'));}
+    else if(k==='cases'){data[k]=cleanCases(v);about.push(plural(data[k].rows.length,'case tracker incident'));}
     else if(k==='oc'){data[k]=cleanOc(v);const n=data[k].entities.length+data[k].rels.length;about.push(n+(n===1?' OpenCTI object or relationship':' OpenCTI objects and relationships'));}
     else if(k==='case'){data[k]=Array.isArray(v)?cleanCase(v):[];about.push(data[k].length+(data[k].length===1?' case entry':' case entries'));}
     else if(k==='caseref')data[k]=String(v).slice(0,200);
@@ -6815,8 +7027,9 @@ function init(){
   renderPlays(0);
   renderLibChips();renderLib();
   renderCase();
+  caWire();
   drawMap();
-  const VIEWS=['graph','map','pivot','triage','tracker','search','social','email','image','geo','network','dark','note','lab','crypto','case','play','lib','opsec','keys'];
+  const VIEWS=['graph','map','pivot','triage','tracker','search','social','email','image','geo','network','dark','note','lab','crypto','case','cases','play','lib','opsec','keys'];
   const fromHash=()=>{const h=location.hash.replace('#','');return VIEWS.includes(h)?h:null;};
   go(fromHash()||'map');
   window.addEventListener('hashchange',()=>{const h=fromHash();if(h&&!$('#v-'+h).classList.contains('on'))go(h);});
