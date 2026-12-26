@@ -39,7 +39,7 @@ class OpenCTI(Provider):
         Field("api_key", "OPENCTI_TOKEN", "API token", hint="Your profile page in OpenCTI"),
     )
     note = "Your own platform, so nothing leaves your network. Not yet tested against a live platform."
-    supports = frozenset(IOCType)
+    supports = frozenset(IOCType) - {IOCType.CVE}
     rate_limit = (60, 60.0)
     weight = 0.7
 

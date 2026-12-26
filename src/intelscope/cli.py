@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="intelscope",
         description="Enrich, score and triage indicators of compromise "
-        "(IPs, domains, URLs, file hashes) across threat intel sources.",
+        "(IPs, domains, URLs, file hashes, emails, CVEs) across threat intel sources.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

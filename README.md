@@ -6,7 +6,7 @@
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-099197?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-00978d?style=flat-square">
   <img alt="STIX 2.1" src="https://img.shields.io/badge/export-STIX%202.1-c5a56e?style=flat-square">
-  <img alt="Sources" src="https://img.shields.io/badge/sources-13-b5b1d8?style=flat-square">
+  <img alt="Sources" src="https://img.shields.io/badge/sources-15-b5b1d8?style=flat-square">
 </p>
 
 **IntelScope** is an OSINT desk and an IOC triage engine in one tool. The desk is a
@@ -248,7 +248,9 @@ intelscope --list-providers          # check what's configured
 | [Censys](https://platform.censys.io/) | `CENSYS_API_KEY` (token, or `API_ID:API_SECRET`), `CENSYS_ORG_ID` *(optional)* | small monthly quota | IPv4, IPv6 |
 | [urlscan.io](https://urlscan.io/user/signup) | `URLSCAN_API_KEY` *(optional)* | works without a key; a key adds the verdict | IPv4, IPv6, domain, URL, SHA-256 |
 | [OpenCTI](https://filigran.io/platforms/opencti/) *(untested)* | `OPENCTI_URL`, `OPENCTI_TOKEN` | your own platform | all types |
-| RDAP (WHOIS): registration date and registrar, through [rdap.org](https://about.rdap.org/) | none needed | free | domain |
+| RDAP (WHOIS): registration date and registrar, through [rdap.org](https://about.rdap.org/) | none needed | free | domain, email (domain part only) |
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog): is the CVE being exploited (searched locally) | none needed | free | CVE |
+| [EPSS](https://www.first.org/epss/): chance of exploitation in the next 30 days | none needed | free | CVE |
 | [Passive DNS](https://docs.mnemonic.no/service-integration-guides/passivedns/docs/public/01-public_api.html) from mnemonic | `PDNS_API_KEY` *(optional)* | 10/min, 1,000/day, public data only | domain, IPv4, IPv6 |
 | ASN blocklist: [RIPEstat](https://stat.ripe.net/) + [Spamhaus ASN-DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/) | none needed (optional own list: `INTELSCOPE_ASN_BLOCKLIST`) | free | IPv4, IPv6 |
 
@@ -502,6 +504,11 @@ only created from a value a source actually returned; `--no-related` leaves out 
 indicators. The dashboard and the command line build the same bundle. Written against the public STIX 2.1 and OpenCTI import format,
 **not yet run against a live platform**: import a small bundle first and check the TLP and author mapping.
 
+## Email addresses and CVEs
+
+- Email addresses are read defanged too (`bad[at]evil[.]test`). RDAP only receives the domain; OpenCTI, your own platform, receives the full address.
+- CVEs are scored from CISA KEV and EPSS. For a CVE, *malicious* means "exploited, act on it". STIX and OpenCTI exports write it as a vulnerability object, not an indicator.
+
 ## How it works
 
 ```
@@ -566,11 +573,11 @@ CI runs lint and tests on Python 3.10–3.12 for every push, and the browser tes
 Roughly in this order:
 
 1. **Prove OpenCTI live.** It is written from the public GraphQL schema and needs a real platform to confirm.
-2. **More sources.** crt.sh certificate transparency to pivot from a phishing domain to its sibling names.
+2. **More for CVEs and email.** CVSS and description from NVD.
 3. **Share the tracker.** Export as STIX 2.1 with TLP markings, push to MISP and OpenCTI, and import from CSV, STIX and MISP.
 4. **Re-check on a schedule.** The dashboard re-checks on request; do it automatically, also on the command line.
 5. **Blocklist and SIEM exports.** Filter by verdict and write plain lists, firewall formats and Splunk or Sentinel watchlists.
-6. **Reach and polish.** Email and CVE indicator types, a command line run that resumes after an interruption, configurable source weights, a Windows `.exe`, Docker and a PyPI release.
+6. **Reach and polish.** A command line run that resumes after an interruption, configurable source weights, a Windows `.exe`, Docker and a PyPI release.
 
 ASN-DROP is published by [The Spamhaus Project](https://www.spamhaus.org/drop/terms/) and IP-to-ASN
 data comes from [RIPEstat](https://stat.ripe.net/). Both are free; please respect their terms.
