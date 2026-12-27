@@ -516,7 +516,11 @@ Dashboard only, under **Case work**. One entry per victim incident: victim, camp
 - **Timeline** orders victims per campaign by intrusion date and counts days to detect and to report.
 - **Shared indicators** lists what two or more victims have in common.
 - **Export to Excel** writes sheets for incidents, indicators, timeline and shared indicators, with indicators defanged. Limit the rows by TLP before sharing.
+- **Import** reads the Excel export (also after editing it in Excel) or a CSV with the columns `Victim, Campaign, Intrusion date, Detection date, Reported date, TLP, Indicators, Context`. Dates are `YYYY-MM-DD`. Duplicates are skipped.
+- **Export for OpenCTI** writes campaigns, one incident per row and their indicators. Victim names and context are left out unless you tick the box. Not yet tested against a live platform.
 - Entries stay in the browser (and in its backup file). Victim names are never sent to a lookup source.
+
+Before a lookup, parts of a URL that hold an e-mail address are removed, and internal names (`.local`, `.corp`, `.internal`, `.lan` and the like) are not looked up at all. This does not catch encoded addresses such as base64.
 
 ## How it works
 

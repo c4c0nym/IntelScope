@@ -263,11 +263,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             tracker = Tracker(settings.tracker_path())
             normalize_tlp(args.tlp)
             normalize_date(args.date)
-            for item in results:
+            keep = [item for item in results if not item.allowlisted]
+            for item in keep:
                 tracker.add(item.ioc.value, tlp=args.tlp, context=args.context, source=args.source,
                             when=args.date, verdict=item.verdict.value, score=item.score)
             if not args.quiet:
-                err.print(f"[accent]tracked[/] {len(results)} indicator(s) [muted]({tracker.path})[/]")
+                left = len(results) - len(keep)
+                note = f", {left} allowlisted left out" if left else ""
+                err.print(f"[accent]tracked[/] {len(keep)} indicator(s) [muted]({tracker.path})[/]{note}")
         except (ValueError, OSError) as exc:
             err.print(f"[error]error:[/] could not track: {exc}")
             return 2

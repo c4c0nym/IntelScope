@@ -1335,9 +1335,12 @@ input.sw2:checked::after{transform:translateX(15px);background:var(--paper)}
       <div class="card" style="overflow-x:auto">
         <div class="tkform">
           <div class="wide"><label for="ca-search">Search victim, campaign, indicator or context</label><input class="t" id="ca-search" autocomplete="off"></div>
-          <div><label for="ca-max">Excel export: rows up to</label><select class="t" id="ca-max"><option value="">All rows</option><option>CLEAR</option><option>GREEN</option><option>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select></div>
+          <div><label for="ca-max">Export rows up to</label><select class="t" id="ca-max"><option value="">All rows</option><option>CLEAR</option><option>GREEN</option><option>AMBER</option><option>AMBER+STRICT</option><option>RED</option></select></div>
         </div>
-        <div class="row"><button class="btn p" data-ic="download" id="ca-xlsx">Export to Excel</button></div>
+        <div class="row"><button class="btn p" data-ic="download" id="ca-xlsx">Export to Excel</button><button class="btn" data-ic="download" id="ca-oc">Export for OpenCTI</button>
+          <label><input type="checkbox" id="ca-victims"> OpenCTI: include victim names and context</label>
+          <button class="btn q" data-ic="plus" id="ca-import">Import Excel or CSV</button><input type="file" id="ca-file" accept=".xlsx,.csv" hidden></div>
+        <p class="note" id="ca-report" role="status"></p>
         <table class="tb" id="ca-table"><thead><tr><th>Victim</th><th>Campaign</th><th>Intrusion</th><th>Detected</th><th>Reported</th><th>TLP</th><th>Indicators</th><th>Context</th><th></th></tr></thead><tbody></tbody></table>
       </div>
     </div>
@@ -2239,7 +2242,171 @@ function caWorkbook(rows){
     ['xl/styles.xml',hdr+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf><xf applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
     ...sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',xlsxSheet(s[1],s[2])])]);
 }
+/* Campaigns, one incident per row and its indicators. Without the victims, neither their names nor the free
+   text (which may name them) leaves the browser. */
+async function caOpencti(rows,withVictims,now){
+  const ts=(now||new Date()).toISOString().replace(/(\.\d{3})\d*Z$/,'$1Z'),al=alBuild();
+  const id5=(k,key)=>uuid5(STIX_NS,k+'|'+key).then(u=>k+'--'+u);
+  const usable=r=>r.indicators.map(i=>({value:i.ioc,type:i.type})).filter(i=>!alMatch(i,al)).map(i=>withVictims?i:outbound(i));
+  const findings=rows.flatMap(r=>usable(r).map(i=>({ioc:i.value,type:i.type,verdict:'',reasons:[],tlp:r.tlp,sources:{},
+    context:[r.campaign,withVictims?r.victim+(r.context?': '+r.context:''):''].filter(Boolean).join(' · '),date:r.intrusion||r.detected||r.reported||today()})));
+  const name='IntelScope case tracker '+ts.slice(0,10);
+  const bundle=JSON.parse(await ocBundle(findings,{now,reportName:name})),objs=new Map(bundle.objects.map(x=>[x.id,x])),added=[];
+  const author=bundle.objects.find(x=>x.type==='identity'&&x.name==='IntelScope').id;
+  const strictest=list=>list.reduce((t,l)=>TLP_RANK[l]>TLP_RANK[t]?l:t,'CLEAR');
+  const mark=async lvl=>{const m=await ocMarking(lvl,id5);objs.set(m.id,m);return [m.id];};
+  const put=async(type,key,extra,tlp)=>{
+    const id=await id5(type,key);
+    objs.set(id,Object.assign({type,spec_version:'2.1',id,created:ts,modified:ts,created_by_ref:author,object_marking_refs:await mark(tlp)},extra));
+    added.push(id);return id;
+  };
+  const link=(kind,s,t,tlp)=>put('relationship',kind+'|'+s+'|'+t,{relationship_type:kind,source_ref:s,target_ref:t},tlp);
+  const seen=r=>r.intrusion?{first_seen:r.intrusion+'T00:00:00.000Z'}:{};
+  const campaigns=new Map();
+  for(const g of caGroups(rows))if(g.rows[0].campaign){
+    const tlp=strictest(g.rows.map(r=>r.tlp)),low=g.rows[0].campaign.toLowerCase();
+    campaigns.set(low,await put('campaign','campaign|'+low,Object.assign({name:g.rows[0].campaign},seen(g.rows[0])),tlp));
+  }
+  for(const r of caSorted(rows)){
+    const iocs=usable(r),camp=campaigns.get(r.campaign.toLowerCase());
+    const dates=[['Intrusion',r.intrusion],['detected',r.detected],['reported',r.reported]].filter(d=>d[1]).map(d=>d[0]+' '+d[1]).join(', ');
+    const inc=await put('incident',['case',r.id,r.campaign.toLowerCase(),r.intrusion,r.detected,...iocs.map(i=>i.value).sort()].join('|'),
+      Object.assign({name:'Incident '+(r.intrusion||'undated')+' #'+r.id+(withVictims?' · '+r.victim:''),
+        description:[dates,withVictims?r.context:''].filter(Boolean).join('\n')},seen(r)),r.tlp);
+    let target='';
+    if(withVictims){
+      const low=r.victim.toLowerCase();target=await id5('identity','org|'+low);
+      const have=objs.get(target),tlp=strictest([r.tlp,...rows.filter(x=>x.victim.toLowerCase()===low).map(x=>x.tlp)]);
+      if(!have)await put('identity','org|'+low,{name:r.victim,identity_class:'organization'},tlp);
+      await link('targets',inc,target,r.tlp);
+      if(camp)await link('targets',camp,target,r.tlp);
+    }
+    if(camp)await link('attributed-to',inc,camp,r.tlp);
+    for(const i of iocs){
+      if(i.type==='cve'){
+        const v=bundle.objects.find(x=>x.type==='vulnerability'&&x.name===i.value);
+        if(v)await link('targets',inc,v.id,r.tlp);
+        continue;
+      }
+      const ind=bundle.objects.find(x=>x.type==='indicator'&&x.name===i.value);
+      if(!ind)continue;
+      await link('indicates',ind.id,inc,r.tlp);
+      if(camp)await link('indicates',ind.id,camp,r.tlp);
+    }
+  }
+  const report=[...objs.values()].find(x=>x.type==='report'),top=await mark(strictest(rows.map(r=>r.tlp)));
+  if(report){report.object_refs=[...new Set([...report.object_refs,...added])].sort();report.object_marking_refs=top;}
+  else await put('report','report|'+name,{name,published:ts,report_types:['internal-report'],object_refs:[...added].sort()},strictest(rows.map(r=>r.tlp)));
+  const rank=x=>(x.type==='marking-definition'||x.type==='identity')?0:x.type==='relationship'?2:x.type==='report'?3:1;
+  const list=[...objs.values()].sort((a,b)=>rank(a)-rank(b)||(a.id<b.id?-1:a.id>b.id?1:0));
+  return JSON.stringify({type:'bundle',id:await id5('bundle',list.map(x=>x.id).sort().join('|')),objects:list},null,2)+'\n';
+}
+
+/* ---- import: our own Excel export, the same sheet saved again by Excel, or CSV with those column names ---- */
+const CA_COLUMNS={victim:['victim','victim name'],campaign:['campaign'],intrusion:['intrusion date','intrusion'],detected:['detection date','detected'],
+  reported:['reported date','reported'],tlp:['tlp'],indicators:['indicators','indicator'],context:['context']};
+const CA_MAXBYTES=20e6;
+async function unzip(buf){
+  const v=new DataView(buf),bytes=new Uint8Array(buf),dec=new TextDecoder(),files={};
+  let end=bytes.length-22;while(end>=0&&v.getUint32(end,true)!==0x06054b50)end--;
+  if(end<0)throw new Error('this is not an Excel file');
+  let at=v.getUint32(end+16,true),total=0;
+  for(let n=v.getUint16(end+10,true);n>0;n--){
+    const method=v.getUint16(at+10,true),size=v.getUint32(at+20,true),nameLen=v.getUint16(at+28,true),local=v.getUint32(at+42,true);
+    const name=dec.decode(bytes.subarray(at+46,at+46+nameLen));
+    at+=46+nameLen+v.getUint16(at+30,true)+v.getUint16(at+32,true);
+    if(!/\.(xml|rels)$/.test(name))continue;
+    const start=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true);
+    let data=bytes.subarray(start,start+size);
+    if(method===8){
+      const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(),parts=[];
+      let got=0;
+      for(;;){const {done,value}=await reader.read();if(done)break;got+=value.length;if(total+got>CA_MAXBYTES)throw new Error('the file is too large');parts.push(value);}
+      data=new Uint8Array(await new Blob(parts).arrayBuffer());
+    }else if(method!==0)throw new Error('unsupported compression in the file');
+    total+=data.length;if(total>CA_MAXBYTES)throw new Error('the file is too large');
+    files[name]=dec.decode(data);
+  }
+  return files;
+}
+async function xlsxRows(buf){
+  const files=await unzip(buf),xml=n=>new DOMParser().parseFromString(files[n]||'<x/>','application/xml');
+  const all=(node,tag)=>[...node.getElementsByTagName(tag)];
+  const text=node=>all(node,'t').filter(t=>t.parentNode.nodeName!=='rPh').map(t=>t.textContent).join('');
+  const strings=all(xml('xl/sharedStrings.xml'),'si').map(text);
+  const sheets=all(xml('xl/workbook.xml'),'sheet'),sheet=sheets.find(s=>s.getAttribute('name')==='Incidents')||sheets[0];
+  const rel=sheet&&all(xml('xl/_rels/workbook.xml.rels'),'Relationship').find(r=>r.getAttribute('Id')===sheet.getAttribute('r:id'));
+  if(!rel)throw new Error('no worksheet found in the file');
+  const target=rel.getAttribute('Target'),path=target.startsWith('/')?target.slice(1):'xl/'+target;
+  return all(xml(path),'row').map(row=>{
+    const out=[];
+    all(row,'c').forEach((c,n)=>{
+      const ref=(c.getAttribute('r')||'').replace(/\d+$/,'');
+      const col=ref?[...ref].reduce((s,ch)=>s*26+ch.charCodeAt(0)-64,0)-1:n;
+      if(col<0||col>200)return;
+      const type=c.getAttribute('t'),v=all(c,'v')[0];
+      out[col]=type==='inlineStr'?text(c):!v?'':type==='s'?strings[+v.textContent]||'':type==='str'?v.textContent:Number(v.textContent);
+    });
+    return out;
+  });
+}
+function csvRows(text){
+  text=text.replace(/^\uFEFF/,'');
+  const head=text.split('\n')[0],sep=[';','\t',','].reduce((a,b)=>head.split(b).length>head.split(a).length?b:a,',');
+  const rows=[];let row=[],cell='',quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){if(c!=='"')cell+=c;else if(text[i+1]==='"'){cell+='"';i++;}else quoted=false;}
+    else if(c==='"'&&!cell)quoted=true;
+    else if(c===sep){row.push(cell);cell='';}
+    else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';}
+    else if(c!=='\r')cell+=c;
+  }
+  if(cell||row.length){row.push(cell);rows.push(row);}
+  return rows;
+}
+/* adds rows from a table with a header line; a bad row is reported, never silently changed */
+function caImportRows(table){
+  const head=(table[0]||[]).map(h=>String(h==null?'':h).trim().toLowerCase());
+  const at=Object.fromEntries(Object.entries(CA_COLUMNS).map(([k,names])=>[k,head.findIndex(h=>names.includes(h))]));
+  if(at.victim<0)throw new Error('no "Victim" column in the first line');
+  const key=r=>JSON.stringify([r.victim.toLowerCase(),r.campaign.toLowerCase(),r.intrusion,r.detected,r.reported,r.indicators.map(i=>i.ioc).sort()]);
+  const d=caDoc(),have=new Set(d.rows.map(key)),out={added:0,duplicates:0,rejected:[],left:0};
+  table.slice(1).forEach((cells,n)=>{
+    const get=k=>at[k]<0||cells[at[k]]==null?'':cells[at[k]];
+    if(!cells.some(c=>String(c==null?'':c).trim()))return;
+    try{
+      const date=k=>{const v=get(k);   /* Excel stores a date as days since 1899-12-30 */
+        return typeof v==='number'?new Date(Math.round((Math.floor(v)-25569)*864e5)).toISOString().slice(0,10):String(v).trim();};
+      const got=caParse(String(get('indicators')));
+      const row=caClean({victim:get('victim'),campaign:get('campaign'),intrusion:date('intrusion'),detected:date('detected'),reported:date('reported'),
+        tlp:get('tlp'),context:get('context'),indicators:got.iocs.map(i=>({ioc:i.value}))});
+      out.left+=got.left.length;
+      if(have.has(key(row)))return out.duplicates++;
+      have.add(key(row));d.rows.push(Object.assign({id:d.next_id++},row));out.added++;
+    }catch(e){out.rejected.push('row '+(n+2)+': '+e.message);}
+  });
+  if(out.added&&!stSet('cases',d))throw new Error('browser storage is full or blocked: nothing was imported');
+  return out;
+}
+async function caImport(file){
+  try{
+    if(file.size>CA_MAXBYTES)throw new Error('the file is too large');
+    const out=caImportRows(/\.xlsx$/i.test(file.name)?await xlsxRows(await file.arrayBuffer()):csvRows(await file.text()));
+    caRender();
+    $('#ca-report').textContent=plural(out.added,'incident')+' imported'+(out.duplicates?', '+plural(out.duplicates,'duplicate')+' skipped':'')+
+      (out.left?', '+plural(out.left,'value')+' in the indicator column not taken as indicators':'')+
+      (out.rejected.length?'. Not imported: '+out.rejected.slice(0,5).join('; ')+(out.rejected.length>5?' and '+(out.rejected.length-5)+' more':''):'');
+  }catch(e){$('#ca-report').textContent='Import failed: '+e.message;}
+}
 function caWire(){
+  $('#ca-import').addEventListener('click',()=>$('#ca-file').click());
+  $('#ca-file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)caImport(f);});
+  $('#ca-oc').addEventListener('click',async()=>{
+    const max=$('#ca-max').value,rows=caDoc().rows.filter(r=>!max||TLP_RANK[r.tlp]<=TLP_RANK[max]);
+    if(!rows.length)return toast('No incidents to export');
+    try{dl('intelscope-cases-'+today()+'.opencti.json',await caOpencti(rows,$('#ca-victims').checked));}catch(e){toast(e.message);}
+  });
   $('#ca-save').addEventListener('click',caSave);
   $('#ca-cancel').addEventListener('click',()=>caForm(null));
   $('#ca-search').addEventListener('input',caRender);
@@ -3572,7 +3739,7 @@ function tiRefang(v){
   v=v.trim().replace(/^["'<>]+|["'<>]+$/g,'');
   v=v.replace(/\\(?=[\[\](){}])/g,'').replace(/(\d)\\\.(?=\d)/g,'$1.').replace(/\[\s*\\\.\s*\]/g,'[.]');
   v=v.replace(/\[\s*\.\s*\]|\(\s*\.\s*\)|\{\s*\.\s*\}|\[dot\]|\(dot\)/gi,'.')
-     .replace(/\[\s*:\s*\/\/\s*\]/g,'://').replace(/\[\s*:\s*\]/g,':').replace(/\[\/\]/g,'/')
+     .replace(/\[\s*:\s*\/\/\s*\]/g,'://').replace(/\[\s*(::?)\s*\]/g,'$1').replace(/\[\/\]/g,'/')
      .replace(/^h(?:xx|\*\*)p(s?)(?=\[?:)/i,'http$1').replace(/^fxp(?=\[?:)/i,'ftp');
   return v;
 }
@@ -3796,6 +3963,23 @@ const USER_CONTENT_HOSTS=['storage.googleapis.com','drive.google.com','docs.goog
   'drive.usercontent.google.com','commondatastorage.googleapis.com','forms.google.com',
   'forms.office.com','forms.microsoft.com','sway.office.com'];
 const under=(d,p)=>d===p||d.endsWith('.'+p);
+/* names that only exist inside an organisation: looking them up tells a third party who was hit */
+const INTERNAL_SUFFIXES=['local','localdomain','localhost','internal','intranet','lan','corp','home.arpa'];
+function isInternalHost(h){
+  h=h.toLowerCase().replace(/^\[|\]$/g,'').replace(/\.$/,'');
+  const v4=parseIPv4(h);if(v4)return !v4global(v4);
+  const v6=h.includes(':')&&parseIPv6(h);if(v6)return !v6global(v6);
+  return !h.includes('.')||INTERNAL_SUFFIXES.some(x=>under(h,x));
+}
+/* what may be sent to a third party: a URL loses every part that holds an e-mail address */
+function outbound(ioc){
+  if(ioc.type!=='url')return ioc;
+  const priv=s=>{for(let n=0;n<2;n++)s=s.replace(/%([0-9a-f]{2})/gi,(_,x)=>String.fromCharCode(parseInt(x,16)));return /[a-z0-9._%+=-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(s);};
+  const m=/^([^:]+:\/\/)([^\/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/.exec(ioc.value);if(!m)return ioc;
+  const [,scheme,net,path,query='',frag='']=m,seg=path.split('/'),cut=seg.findIndex(priv);
+  const value=scheme+(priv(net)?net.slice(net.lastIndexOf('@')+1):net)+(cut<0?path:seg.slice(0,cut).concat('').join('/'))+(priv(query)?'':query)+(priv(frag)?'':frag);
+  return value===ioc.value?ioc:Object.assign({},ioc,{value});
+}
 function alBuild(){
   const ips=new Set(CFG.defaultAllowlist?AL_IPS:[]),doms=new Set(CFG.defaultAllowlist?AL_DOMAINS:[]),nets=[];
   String(CFG.allowlist||'').split(/\r?\n/).forEach(line=>{
@@ -3824,7 +4008,11 @@ function alMatch(ioc,al){
     if(al.ips.has(ioc.value))return 'allowlisted IP';
     const x=v6big(w);
     if(al.nets.some(n=>{if(n.v!==6)return false;const sh=BigInt(128-n.bits);return (x>>sh)===(n.x>>sh);}))return 'allowlisted network';
+  }else if(ioc.type==='url'){
+    let host='';try{host=new URL(ioc.value).hostname;}catch(e){}
+    if(CFG.skipReserved&&host&&isInternalHost(host))return 'internal address';
   }else if(ioc.type==='domain'){
+    if(CFG.skipReserved&&isInternalHost(ioc.value))return 'internal name';
     if(USER_CONTENT_HOSTS.some(h=>under(ioc.value,h)))return null;
     for(const d of al.doms)if(under(ioc.value,d))return 'allowlisted domain ('+d+')';
   }
@@ -4555,6 +4743,7 @@ function rowOut(row){
   const res=Object.values(row.res);
   const [score,verdict,reasons]=assess(res,row.allow);
   let rs=reasons;
+  if(!row.allow&&res.length&&outbound(row.ioc)!==row.ioc)rs=[...rs,'looked up without the parts that held an e-mail address'];
   if(!row.allow&&!res.length)rs=[row.todo?'not checked yet':SOURCES.some(srcReady)?'no ready source looks up this type':'no source is ready: add keys or enable sources under API keys'];
   return {ioc:row.ioc.value,type:row.ioc.type,original:row.ioc.original,verdict:row.allow||res.length?verdict:'unknown',score,
     allowlisted:!!row.allow,reasons:rs,checked:row.checked,
@@ -4562,14 +4751,15 @@ function rowOut(row){
 }
 async function runLookup(t,fresh){   /* fresh: ask the source, whatever the cache says */
   const s=t.src,c=credsFor(s),cn=cacheName(s,c);
-  const hit=!fresh&&cacheGet(cn,t.row.ioc);if(hit)return hit;
+  const sent=s.name==='opencti'?t.row.ioc:outbound(t.row.ioc);
+  const hit=!fresh&&cacheGet(cn,sent);if(hit)return hit;
   await LIMITS.get(s.name).wait(w=>{RUN.waiting=s.label+' rate limit ('+s.rate[0]+' a minute), next in '+Math.ceil(w/1000)+' s';});
   RUN.waiting='';
   let r;
-  try{r=await s.lookup(t.row.ioc,c);}
+  try{r=await s.lookup(sent,c);}
   catch(e){r=ERR(e instanceof NetErr?e.message:'unexpected response ('+(e.name||'error')+')');}
   r=Object.assign({provider:s.name,cached:false},r,{data:compact(r.data)});
-  cachePut(cn,t.row.ioc,r);
+  cachePut(cn,sent,r);
   return r;
 }
 async function runTasks(tasks,after,fresh){
@@ -4902,6 +5092,7 @@ const OC_KIND={ipv4:'IPv4 address',ipv6:'IPv6 address',domain:'Domain',url:'URL'
   malware:'Malware','tool':'Tool','threat-actor':'Threat actor','intrusion-set':'Intrusion set',campaign:'Campaign','attack-pattern':'Attack pattern',
   vulnerability:'Vulnerability',sector:'Sector',org:'Organization',country:'Country'};
 const OC_OBSKIND=['ipv4','ipv6','domain','url','hash','asn'];
+const PDNS_SHARED=10;
 const OC_HEXLEN={32:'md5',40:'sha1',64:'sha256'};
 const OC_RULES=(()=>{const A=Object.keys(OC_KIND),IP=['ipv4','ipv6'],AC=['threat-actor','intrusion-set'],IDN=['sector','org'],H=['hash'],
   SRC=['threat-actor','intrusion-set','campaign','malware','tool'];
@@ -4950,7 +5141,8 @@ function ocEnrichment(f){
   out.labels=uq([...list(tf.tags),...list(tf.threat_types),...list(uh.tags),...(typeof uh.threat==='string'?[uh.threat]:[]),...list(mb.tags)].map(lab)).filter(Boolean).slice(0,10);
   for(const [n,u] of [['ThreatFox',tf.reference||tf.ioc_page],['URLhaus',uh.reference],['MalwareBazaar',mb.reference]])if(typeof u==='string'&&u.startsWith('https://'))out.refs.push({source_name:n,url:u});
   if(src('virustotal').found&&f.type!=='url')out.refs.push({source_name:'VirusTotal',url:'https://www.virustotal.com/gui/'+(ip?'ip-address':f.type==='domain'?'domain':'file')+'/'+f.ioc});
-  for(const x of list(dat('pdns').examples).slice(0,10)){
+  /* an address or name with many records is shared infrastructure: linking it would only add noise */
+  for(const x of (dat('pdns').distinct>PDNS_SHARED?[]:list(dat('pdns').examples).slice(0,10))){
     const c=tiClassify(x);if(!c||c.original!==c.value&&c.type==='url')continue;
     if(f.type==='domain'&&(c.type==='ipv4'||c.type==='ipv6'))out.resolves.push([c.type,c.value]);
     else if(ip&&c.type==='domain'&&!c.value.includes('_'))out.resolves.push(['domain',c.value]);
@@ -4961,6 +5153,11 @@ function ocCanon(v){
   if(Array.isArray(v))return '['+v.map(ocCanon).join(',')+']';
   if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+ocCanon(v[k])).join(',')+'}';
   return JSON.stringify(v);
+}
+async function ocMarking(lvl,id5){
+  const name='TLP:'+lvl,x={x_opencti_definition_type:'TLP',x_opencti_definition:name},created='2017-01-20T00:00:00.000Z';
+  return OC_TLP[lvl]?{type:'marking-definition',spec_version:'2.1',id:'marking-definition--'+OC_TLP[lvl][0],created,definition_type:'tlp',name,definition:{tlp:OC_TLP[lvl][1]},...x}
+    :{type:'marking-definition',spec_version:'2.1',id:await id5('marking-definition',name),created,definition_type:'statement',name,definition:{statement:name},...x};
 }
 async function ocBundle(findings,o){
   o=o||{};const now=o.now||new Date();
@@ -4976,9 +5173,7 @@ async function ocBundle(findings,o){
   const related=o.related!==false;
   const author=add({type:'identity',spec_version:'2.1',id:await id5('identity','intelscope'),created:ts,modified:ts,name:'IntelScope',identity_class:'system',description:'IntelScope '+APP_VERSION});
   const marks=new Map(),mark=async lvl=>{
-    if(!marks.has(lvl)){const name='TLP:'+lvl,x={x_opencti_definition_type:'TLP',x_opencti_definition:name};
-      marks.set(lvl,OC_TLP[lvl]?{type:'marking-definition',spec_version:'2.1',id:'marking-definition--'+OC_TLP[lvl][0],created:'2017-01-20T00:00:00.000Z',definition_type:'tlp',name,definition:{tlp:OC_TLP[lvl][1]},...x}
-        :{type:'marking-definition',spec_version:'2.1',id:await id5('marking-definition',name),created:'2017-01-20T00:00:00.000Z',definition_type:'statement',name,definition:{statement:name},...x});}
+    if(!marks.has(lvl))marks.set(lvl,await ocMarking(lvl,id5));
     return [marks.get(lvl).id];};
   const rel=async(kind,s,t,m,note)=>add({type:'relationship',spec_version:'2.1',id:await id5('relationship',kind+'|'+s+'|'+t),created_by_ref:author,created:ts,modified:ts,relationship_type:kind,source_ref:s,target_ref:t,object_marking_refs:m,...(note?{description:note}:{})});
   const refs=[],meta=o.meta||{},indIds=new Map();
@@ -5500,7 +5695,7 @@ function tkWire(){
   $('#ts-date').value=today();
   $('#ts-open').addEventListener('click',()=>{go('tracker');tab('tracker','list');});
   $('#ts-add').addEventListener('click',()=>{
-    let rows=trShown();
+    let rows=trShown().filter(r=>!r.allowlisted);
     if($('#ts-scope').value==='bad')rows=rows.filter(r=>r.verdict==='malicious'||r.verdict==='suspicious');
     if(!rows.length)return toast($('#ts-scope').value==='bad'?'No malicious or suspicious results shown':'Nothing to add');
     try{

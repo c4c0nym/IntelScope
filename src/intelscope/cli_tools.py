@@ -189,8 +189,8 @@ def track_main(argv: Sequence[str]) -> int:
     im.add_argument("file", help="Markdown file, or '-' for standard input")
 
     ex = sub.add_parser("export", help="write the tracker as a Markdown table or an OpenCTI bundle")
-    ex.add_argument("--format", choices=("md", "opencti"), default="md",
-                    help="md (default) or opencti: observables and indicators with each row's TLP, "
+    ex.add_argument("--format", choices=("md", "opencti"),
+                    help="default md, or opencti for a .opencti.json file: indicators with each row's TLP, "
                          "confidence, context and source")
     ex.add_argument("--report-name", metavar="TEXT", help="opencti: name of the Report that holds the rows")
     ex.add_argument("-o", "--output", metavar="PATH", help="file to write (default: standard output)")
@@ -257,7 +257,8 @@ def track_main(argv: Sequence[str]) -> int:
             err.print(f"[accent]removed[/] {n} row{'s' if n != 1 else ''}")
             return 0 if n else 1
         rows = tr.search(max_tlp=args.max_tlp or None)
-        if args.format == "opencti":
+        by_name = "opencti" if (args.output or "").endswith(".opencti.json") else "md"
+        if (args.format or by_name) == "opencti":
             from intelscope.opencti_export import findings_from_tracker, to_opencti
 
             text = to_opencti(findings_from_tracker(rows), report_name=args.report_name)

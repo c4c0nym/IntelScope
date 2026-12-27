@@ -16,7 +16,7 @@ from intelscope.models import IOC, IOCType
 _REFANG_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\[\s*\\?\.\s*\]|\(\s*\\?\.\s*\)|\{\s*\.\s*\}|\[dot\]|\(dot\)", re.I), "."),
     (re.compile(r"\[\s*:\s*//\s*\]"), "://"),
-    (re.compile(r"\[\s*:\s*\]"), ":"),
+    (re.compile(r"\[\s*(::?)\s*\]"), r"\1"),
     (re.compile(r"\[/\]"), "/"),
     (re.compile(r"^h(?:xx|\*\*)p(s?)(?=\[?:)", re.I), r"http\1"),
     (re.compile(r"^fxp(?=\[?:)", re.I), "ftp"),

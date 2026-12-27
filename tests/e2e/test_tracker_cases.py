@@ -73,3 +73,57 @@ def test_edit_delete_reload_and_backup(page):  # noqa: F811
     page.click("[data-ca=del]")
     page.click("[data-ca=del]")
     assert page.evaluate("caDoc().rows") == []
+
+
+def test_import_excel_and_csv(page):  # noqa: F811
+    page.goto(PAGE + "#cases")
+    add(page, "First NV", "2026-12-01", "45.83.64.1\nCVE-2024-3400", context="shell")
+    with page.expect_download() as info:
+        page.click("#ca-xlsx")
+    ours = Path(info.value.path()).read_bytes()
+    before = page.evaluate("caDoc().rows[0]")
+    page.evaluate("localStorage.clear()")
+    page.set_input_files("#ca-file", {"name": "a.xlsx", "mimeType": "application/octet-stream", "buffer": ours})
+    page.wait_for_function("document.querySelector('#ca-report').textContent.includes('imported')")
+    assert page.evaluate("caDoc().rows[0]") == before
+
+    # as Excel saves it: compressed, shared strings, dates as numbers
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.load_workbook(io.BytesIO(ours))
+    book["Incidents"]["A2"] = "Second BV"
+    saved = io.BytesIO()
+    book.save(saved)
+    page.set_input_files("#ca-file", {"name": "b.xlsx", "mimeType": "application/octet-stream", "buffer": saved.getvalue()})
+    page.wait_for_function("caDoc().rows.length === 2")
+    assert page.evaluate("caDoc().rows[1].intrusion") == "2026-12-01"
+
+    csv = ('Victim;Intrusion date;TLP;Indicators;Context\nThird;2026-12-03;RED;evil[.]test;"a;b"\n'
+           "Bad;03/12/2026;RED;x.test;\nWorse;2026-12-03;PURPLE;x.test;\n")
+    page.set_input_files("#ca-file", {"name": "c.csv", "mimeType": "text/csv", "buffer": csv.encode()})
+    page.wait_for_function("caDoc().rows.length === 3")
+    report = page.text_content("#ca-report")
+    assert "row 3" in report and "row 4" in report
+    assert page.evaluate("caDoc().rows[2].context") == "a;b"
+
+
+def test_opencti_leaves_victims_out_unless_asked(page):  # noqa: F811
+    page.goto(PAGE + "#cases")
+    add(page, "Secret Victim", "2026-12-01", "45.83.64.1\nCVE-2024-3400\n8.8.8.8", "RED", context="Secret Victim notes")
+
+    def export():
+        with page.expect_download() as info:
+            page.click("#ca-oc")
+        return Path(info.value.path()).read_text()
+
+    text = export()
+    objects = json.loads(text)["objects"]
+    ids = {o["id"] for o in objects}
+    assert "Secret" not in text and "8.8.8.8" not in text
+    assert {"campaign", "incident", "indicator", "vulnerability", "report"} <= {o["type"] for o in objects}
+    for o in objects:
+        refs = [o.get("source_ref"), o.get("target_ref"), *o.get("object_refs", []), *o.get("object_marking_refs", [])]
+        assert all(r in ids for r in refs if r), o
+    assert {o["relationship_type"] for o in objects if o["type"] == "relationship"} >= {"indicates", "attributed-to", "targets"}
+    page.check("#ca-victims")
+    assert "Secret Victim" in export()
+    assert page.asked == []

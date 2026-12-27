@@ -109,7 +109,10 @@ def test_a_row_added_from_triage_is_marked_at_once(page):  # noqa: F811
     page.click("#tr-demo")
     assert page.locator("#tr-table .seen").count() == 0
     tap(page, "#ts-add")
-    assert page.locator("#tr-table .seen").count() == page.locator("#tr-table tbody tr").count()
+    # allowlisted rows are left out of the tracker, so they are not marked
+    wanted = page.evaluate("TR.results.filter(r => !r.allowlisted).length")
+    assert 0 < wanted < page.locator("#tr-table tbody tr").count()
+    assert page.locator("#tr-table .seen").count() == wanted
 
 
 def test_review_fits_a_phone(page):  # noqa: F811
