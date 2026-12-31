@@ -47,6 +47,12 @@ bundle) work this way. Only the command line itself, for pipelines and scripts, 
 
 ### With Python
 
+From PyPI, with [uv](https://docs.astral.sh/uv/) and nothing to keep installed, or with pip:
+
+```bash
+uvx intelscope serve --open        # or: pip install intelscope, then: intelscope serve --open
+```
+
 After cloning the repo, this serves the same page (Python 3.10 or newer):
 
 ```bash
@@ -219,12 +225,19 @@ go next: a SIEM, a TIP, a ticket or a stakeholder.
 ## Quick start
 
 ```bash
+uvx intelscope --demo                # try it without any API keys, nothing to install but uv
+
+pip install intelscope               # or install it (Python 3.10 or newer)
+intelscope --demo
+```
+
+To run the code from this repo instead:
+
+```bash
 git clone https://github.com/c4c0nym/IntelScope.git
 cd IntelScope
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e .
-
-intelscope --demo                    # try it without any API keys
 ```
 
 Then add your keys, any of these ways (a saved or session key wins over the environment):
@@ -232,7 +245,7 @@ Then add your keys, any of these ways (a saved or session key wins over the envi
 ```bash
 intelscope keys set censys           # asked for in the terminal, never typed into a command
 intelscope serve --open              # or enter them under "API keys" in the dashboard
-cp .env.example .env                 # or fill in a .env file
+cp .env.example .env                 # or fill in a .env file (template in this repo)
 intelscope --list-providers          # check what's configured
 ```
 
@@ -577,6 +590,9 @@ pytest -m e2e
 
 CI runs lint and tests on Python 3.10–3.12 for every push, and the browser tests in a separate job.
 
+To release: set the same new version in `pyproject.toml` and `src/intelscope/__init__.py`, merge, then publish a
+GitHub release with the tag `v<version>`. The *Release* workflow checks the package and puts it on PyPI.
+
 ## Roadmap
 
 Roughly in this order:
@@ -586,7 +602,7 @@ Roughly in this order:
 3. **Share the tracker.** Export as STIX 2.1 with TLP markings, push to MISP and OpenCTI, and import from CSV, STIX and MISP.
 4. **Re-check on a schedule.** The dashboard re-checks on request; do it automatically, also on the command line.
 5. **Blocklist and SIEM exports.** Filter by verdict and write plain lists, firewall formats and Splunk or Sentinel watchlists.
-6. **Reach and polish.** A command line run that resumes after an interruption, configurable source weights, a Windows `.exe`, Docker and a PyPI release.
+6. **Reach and polish.** A command line run that resumes after an interruption, configurable source weights, a Windows `.exe` and Docker.
 
 ASN-DROP is published by [The Spamhaus Project](https://www.spamhaus.org/drop/terms/) and IP-to-ASN
 data comes from [RIPEstat](https://stat.ripe.net/). Both are free; please respect their terms.

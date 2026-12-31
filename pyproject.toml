@@ -1,19 +1,23 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.24", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "intelscope"
 version = "0.3.0"
 description = "Enrich, score and triage indicators of compromise against multiple threat intelligence sources."
-readme = "README.md"
+dynamic = ["readme"]
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{ name = "c4c0nym" }]
-keywords = ["threat-intelligence", "cti", "ioc", "enrichment", "stix", "soc", "dfir"]
+keywords = ["threat-intelligence", "cti", "ioc", "osint", "enrichment", "stix", "opencti", "soc", "dfir"]
 classifiers = [
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Environment :: Console",
+    "Environment :: Web Environment",
     "Intended Audience :: Information Technology",
     "Topic :: Security",
 ]
@@ -24,6 +28,11 @@ dependencies = [
     "idna>=3.4",
 ]
 
+[project.urls]
+Homepage = "https://github.com/c4c0nym/IntelScope"
+Issues = "https://github.com/c4c0nym/IntelScope/issues"
+Security = "https://github.com/c4c0nym/IntelScope/blob/main/SECURITY.md"
+
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
 e2e = ["pytest>=8.0", "playwright>=1.40", "pytest-playwright>=0.5"]
@@ -31,14 +40,34 @@ e2e = ["pytest>=8.0", "playwright>=1.40", "pytest-playwright>=0.5"]
 [project.scripts]
 intelscope = "intelscope.cli:main"
 
+# 2.4 is the first with License-Expression; a newer format may be refused by upload tools.
 [tool.hatch.build.targets.wheel]
+core-metadata-version = "2.4"
 packages = ["src/intelscope"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "dashboard.html" = "intelscope/web/dashboard.html"
 
 [tool.hatch.build.targets.sdist]
+core-metadata-version = "2.4"
 include = ["src", "tests", "scripts", "docs", "dashboard.html", "README.md", "LICENSE", "pyproject.toml"]
+
+# PyPI shows the README on its own, so images and links get their full address there.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'src="docs/'
+replacement = 'src="https://raw.githubusercontent.com/c4c0nym/IntelScope/main/docs/'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?=#)'
+replacement = '](https://github.com/c4c0nym/IntelScope'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!#|https?://)'
+replacement = '](https://github.com/c4c0nym/IntelScope/blob/main/'
 
 [tool.ruff]
 line-length = 110
