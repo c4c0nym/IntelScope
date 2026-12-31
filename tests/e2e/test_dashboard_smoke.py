@@ -22,6 +22,7 @@ import pytest
 from tabs import reveal, tap
 
 from intelscope.export import OPENCTI_EXTENSION
+from intelscope.relay import RelayError
 from intelscope.server import serve
 
 pytestmark = pytest.mark.e2e
@@ -39,6 +40,11 @@ EXPECTED_BLOCKED_NOISE = (
 @pytest.fixture(scope="module")
 def dashboard_url(tmp_path_factory) -> Iterator[str]:
     # Not the demo: in demo mode the page makes no requests at all (see test_standalone.py).
+    def offline(_doc: dict) -> dict:  # the server may not reach a source for the page either
+        raise RelayError("network error (offline test)", 502)
+
+    patch = pytest.MonkeyPatch()
+    patch.setattr("intelscope.server.forward", offline)
     httpd = serve(port=0, use_cache=False, tracker_path=str(tmp_path_factory.mktemp("t") / "tracker.json"))
     port = httpd.server_address[1]
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -46,6 +52,7 @@ def dashboard_url(tmp_path_factory) -> Iterator[str]:
     yield f"http://127.0.0.1:{port}/"
     httpd.shutdown()
     httpd.server_close()
+    patch.undo()
 
 
 @pytest.fixture(scope="module")

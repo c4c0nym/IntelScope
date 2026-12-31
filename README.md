@@ -38,7 +38,7 @@ The dashboard is one file and needs nothing installed:
    the ASN check need none.
 3. VirusTotal, AbuseIPDB and Censys normally refuse calls from web pages. To use them, set up the small relay
    described under **API keys > Relay**: a free Cloudflare Worker you create in the browser. Without it, the *open* links
-   in the evidence take you to the same record on their site.
+   in the evidence take you to the same record on their site. With Python you can skip this: see below.
 4. To move to another laptop, use **Download backup** and **Restore backup** under **API keys > Cache and backup**. The file holds
    your keys in plain text.
 
@@ -47,7 +47,8 @@ bundle) work this way. Only the command line itself, for pipelines and scripts, 
 
 ### With Python
 
-After cloning the repo, this serves the same page (Python 3.10 or newer):
+After cloning the repo, this serves the same page (Python 3.10 or newer). VirusTotal, AbuseIPDB and Censys then work
+with only their key, no relay: what the browser may not ask, the server on your computer asks for it.
 
 ```bash
 git clone https://github.com/c4c0nym/IntelScope.git
@@ -60,7 +61,7 @@ intelscope serve --open            # opens http://127.0.0.1:8765 in your browser
 
 1. Try it first with `intelscope serve --demo --open`: the same interface on canned data, no keys, no network.
 2. For real lookups, open **API keys** in the sidebar and paste a key for any source (it works with just
-   one), or put keys in a `.env` file (see [API keys](#api-keys)).
+   one). The page keeps its own keys; a `.env` file is for the command line (see [API keys](#api-keys)).
 3. Paste indicators under **IOC triage**, in any mix of lines, spaces, commas or tabs, and press *Run triage*.
 4. Stop the server with `Ctrl+C`. If port 8765 is taken, use `intelscope serve --port 8800`.
 
@@ -68,12 +69,13 @@ The server listens on `127.0.0.1` only. Without `--open`, copy the `http://127.0
 prints into your browser.
 
 ```bash
-intelscope serve --open        # the same page as opening dashboard.html, on http://127.0.0.1:8765
+intelscope serve --open        # the page of dashboard.html on http://127.0.0.1:8765, no relay needed
 intelscope serve --demo        # canned answers only: the page makes no lookups at all
 ```
 
 Served or opened as a file, the dashboard does its own lookups from the browser and keeps its own keys, tracker
-and case file there. It does not share them with the command line. Load the output of
+and case file there. It does not share them with the command line. The one difference: a source that refuses web
+pages is asked through the local server when there is one, and through your relay when there is not. Load the output of
 `intelscope --format json` with **Import JSON**, and exchange tracker rows as Markdown.
 
 | View | What it does |
@@ -113,7 +115,7 @@ dashed link (for example an email and the domain it is on, or a URL and its host
 </p>
 
 Pivots, validators and parsers run locally. **Run triage** sends indicators from the browser
-to enabled, configured sources, directly or through your configured relay. Keep victim-specific
+to enabled, configured sources, directly, through `intelscope serve` or through your configured relay. Keep victim-specific
 artifacts out of those lookups. For known indicators you can skip lookups altogether.
 
 ### Finding your way
@@ -530,6 +532,7 @@ dashboard.html        the single-file dashboard (open it directly, or `intelscop
 src/intelscope/
 ├── cli.py            argument parsing, progress, exit codes, `serve`
 ├── server.py         local dashboard + enrichment API (127.0.0.1 only)
+├── relay.py          asks sources that refuse web pages, for the served dashboard
 ├── detect.py         refanging and IOC type detection
 ├── allowlist.py      known-benign filtering
 ├── enrich.py         thread pool fan-out, error isolation
@@ -543,7 +546,8 @@ src/intelscope/
 ```
 
 Adding a source means one class: subclass `Provider`, declare the indicator types, rate
-limit and weight, implement `_lookup()`, then register it in `providers/__init__.py`.
+limit and weight, implement `_lookup()`, then register it in `providers/__init__.py`. The dashboard has its own
+copy of each source in `SOURCES`; a new host also goes on the list in `relay.py` and in `RELAY_CODE`.
 
 ## Security notes
 

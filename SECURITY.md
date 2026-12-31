@@ -50,8 +50,13 @@ Source: `src/intelscope/server.py`.
   the user chooses to save them (server.py). Demo mode refuses to store keys
   (server.py). The API returns only the last four characters of a secret, never the
   value (server.py).
-- **The API is for scripts.** The bundled `dashboard.html`, which this server serves at `/`, does its
-  own lookups and does not call the API. See section 4.
+- **The API is for scripts, except `/api/relay`.** The bundled `dashboard.html`, which this server serves at `/`,
+  does its own lookups and uses only `/api/health` (for the token) and `/api/relay`. See section 4.
+- **`/api/relay` is not an open proxy** (relay.py). It needs the per-run token, accepts GET and POST over https on
+  port 443 to a fixed list of source hosts, and refuses anything else before a connection is made. Redirects are
+  followed one by one, at most five: a key never follows to another host, and only rdap.org may lead outside the
+  list, to a public host name (not an IP address or a local name). Answers are capped at 20 MiB. Requests, keys and
+  answers are not stored or logged. A registry name that resolves to a private address is not detected.
 - **Demo mode makes no lookups.** With `--demo` the page is marked as a demo, answers only from canned
   data, and is served with `connect-src 'none'`, so the browser refuses any request it might still make.
   Links you click still open.
@@ -100,8 +105,9 @@ the file that defines its host.
 ### 4. The bundled dashboard does its lookups in the browser
 
 `dashboard.html` is served by `intelscope serve` and also opens as a file. In the current code, it
-calls the third-party APIs directly with `fetch` (the `SOURCES` list), using the API key from the browser's storage. It does not call the Python
-server's `/api/` routes at all.
+calls the third-party APIs directly with `fetch` (the `SOURCES` list), using the API key from the browser's storage. When the browser refuses
+such a call and the page was served by `intelscope serve`, it repeats the call through that server's `/api/relay`,
+key included. Opened as a file it never calls a local server.
 
 **OpenCTI investigations.** The review and download actions work offline. Loading
 investigations reads workspace metadata from the configured OpenCTI server. On confirmation,
@@ -118,12 +124,12 @@ downloadable STIX file can include evidence that the direct write omits.
   go when the tab closes. **Clear** and **Forget everything** remove them. They are not part of a backup.
 - **Re-check:** sends tracked indicators to the ready sources again, after a summary and a click. Rows marked
   TLP:AMBER+STRICT or TLP:RED are left out unless the user ticks the box to include them.
-- **Where keys go:** only to their own source, or to a relay URL the user configures
+- **Where keys go:** only to their own source, through the local server when it served the page, or to a relay URL the user configures
   (dashboard.html). The bundled relay code is a Cloudflare Worker that refuses every request without its `TOKEN`; the user deploys it
   (dashboard.html). Keys and indicators pass through that Worker, so it must be
   under the user's control.
 - **CORS:** a browser-side lookup is subject to the source's CORS policy, and several sources refuse
-  browser calls. Those need the relay.
+  browser calls. Those need `intelscope serve` or the relay.
 
 This is deliberate: the dashboard has to work as a single file on a machine without Python.
 

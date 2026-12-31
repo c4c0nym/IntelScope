@@ -3472,11 +3472,14 @@ const TR_DEMO=/*DEMO*/[{"ioc":"198.51.100.23","type":"ipv4","original":"198.51.1
 /* ==================== 03 IOC TRIAGE (browser engine) ====================
    Everything the Python engine did, done by this page: refang and classify, allowlist,
    per-source rate limits, a local cache, the lookups themselves (fetch, straight from the
-   browser, or through your own relay when a source blocks browsers), and the scoring.
+   browser; when a source blocks browsers, through `intelscope serve` if that served the
+   page, or else your own relay), and the scoring.
    ======================================================================== */
 const APP_VERSION='web 2.0';
 /* `intelscope serve --demo` marks the page: canned answers only, no request leaves it */
 const DEMO=document.documentElement.hasAttribute('data-demo');
+/* `intelscope serve` marks the page too: that server can make the calls a browser may not. Opened as a file, there is none. */
+const SERVED=document.documentElement.hasAttribute('data-served');
 const VERDICTS=['malicious','suspicious','low','unknown','benign'];
 const VRANK={benign:0,unknown:1,low:2,suspicious:3,malicious:4};
 /* One triforce instead of three stacked triangles: fixed width, so it can never overflow a pill or a button. */
@@ -3834,7 +3837,8 @@ function alMatch(ioc,al){
 /* ---------------- network ---------------- */
 class NetErr extends Error{constructor(m,kind){super(m);this.kind=kind||'net';}}
 const BLOCKED=new Set();      /* sources whose direct calls the browser refused, this session */
-const VIA_RELAY=new Set();    /* sources that answered through the relay */
+const VIA=new Map();          /* how a source last answered: direct | local | relay */
+const stuck=n=>BLOCKED.has(n)&&!(VIA.has(n)&&VIA.get(n)!=='direct');
 function relayOn(){return CFG.relayMode!=='off'&&/^https:\/\//i.test(CFG.relay||'');}
 async function http(src,url,opt){
   if(DEMO)throw new NetErr('demo mode: nothing is looked up','demo');
@@ -3844,7 +3848,7 @@ async function http(src,url,opt){
   const relayed=async()=>{
     const r=await once(true);
     if(r.status===403&&/^host not allowed/.test(await r.clone().text().catch(()=>'')))throw new NetErr('your relay does not allow this source yet: copy the new Worker code under API keys into your Worker','relay');
-    VIA_RELAY.add(name);return r;
+    VIA.set(name,'relay');return r;
   };
   const once=async(viaRelay)=>{
     const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),(CFG.timeoutSec||20)*1000);
@@ -3858,14 +3862,44 @@ async function http(src,url,opt){
       throw new NetErr(viaRelay?'relay unreachable or refused the request':'blocked by the browser (the source does not allow web pages to call it), or offline','cors');
     }finally{clearTimeout(t);}
   };
-  if(relayOn()&&(CFG.relayMode==='always'||BLOCKED.has(name)))return relayed();
-  try{const r=await once(false);if(name)BLOCKED.delete(name);return r;}
+  /* the browser refused: ask the server this page came from, then the relay */
+  const around=async refused=>{
+    if(SERVED){
+      try{const r=await viaLocal(url,opt);VIA.set(name,'local');return r;}
+      catch(e){VIA.delete(name);if(e.kind!=='local'&&e.kind!=='nohost')throw e;if(!relayOn())throw e.kind==='nohost'?refused:e;}
+    }
+    if(relayOn())return relayed();
+    throw refused;
+  };
+  const refusal=()=>new NetErr('blocked by the browser (the source does not allow web pages to call it), or offline','cors');
+  if(relayOn()&&CFG.relayMode==='always')return relayed();
+  if(BLOCKED.has(name)&&(SERVED||relayOn()))return around(refusal());
+  try{const r=await once(false);if(name){BLOCKED.delete(name);VIA.set(name,'direct');}return r;}
   catch(e){
     if(e.kind!=='cors')throw e;
-    if(name)BLOCKED.add(name);
-    if(relayOn())return relayed();
-    throw e;
+    if(name){BLOCKED.add(name);VIA.delete(name);}
+    return around(e);
   }
+}
+/* One call through `intelscope serve`. The answer comes back as the source gave it, with its own status. */
+let localToken='';
+async function viaLocal(url,opt){
+  const secs=CFG.timeoutSec||20,ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),(secs+5)*1000);
+  const get=(path,o)=>fetch(path,Object.assign({cache:'no-store',credentials:'omit',signal:ctl.signal},o));
+  const token=async()=>{localToken=(await (await get('/api/health')).json()).token||'';};
+  const send=()=>get('/api/relay',{method:'POST',headers:{'Content-Type':'application/json','X-Intelscope-Token':localToken},
+    body:JSON.stringify({url,method:opt.method||'GET',headers:opt.headers||{},body:opt.body==null?null:String(opt.body),timeout:secs})});
+  let r,j;
+  try{
+    if(!localToken)await token();
+    r=await send();j=await r.json();
+    if(r.status===403&&j.error==='bad token'){await token();r=await send();j=await r.json();}   /* the server was restarted */
+  }catch(e){
+    if(e.name==='AbortError')throw new NetErr('timed out after '+secs+' s','timeout');
+    throw new NetErr('the IntelScope server on this computer does not answer: start intelscope serve again','local');
+  }finally{clearTimeout(t);}
+  if(!r.ok)throw new NetErr(j.error||'HTTP '+r.status,j.error==='host not allowed'?'nohost':'net');
+  return new Response([204,205,304].includes(j.status)?null:j.body,{status:j.status,headers:j.type?{'Content-Type':j.type}:{}});
 }
 function httpError(r){
   if(r.status===401||r.status===403)return 'authentication failed (check API key)';
@@ -4627,10 +4661,11 @@ async function trRun(list,prev){   /* list: indicators picked in the report revi
   TR.running=false;TR.job=null;
   show();trSourcesRender();
   btn.dataset.ic='play';btn.textContent='Run triage';btn.classList.add('p');
-  const blocked=[...BLOCKED].filter(n=>!VIA_RELAY.has(n)).map(srcLabel);
+  const blocked=[...BLOCKED].filter(stuck).map(srcLabel);
   prog.innerHTML=esc((done<total?'Stopped after '+done+' of '+total+' lookups. Continue run does the rest. ':done+' lookups done. ')+
     (rejected.length?'Skipped, not an indicator: '+rejected.slice(0,8).join(', ')+(rejected.length>8?' ...':'')+'. ':''))+
-    (blocked.length?'<span class="warn">'+esc(blocked.join(', '))+' refused to answer a web page.</span> Use the <i>open</i> links in the evidence, or set up a <a href="#keys" data-tabgo="keys:relay">relay</a>.':'');
+    (!blocked.length?'':SERVED?'<span class="warn">'+esc(blocked.join(', '))+' could not be reached, by this page or by the IntelScope server on this computer.</span> The evidence says why.'
+      :'<span class="warn">'+esc(blocked.join(', '))+' refused to answer a web page.</span> Use the <i>open</i> links in the evidence, set up a <a href="#keys" data-tabgo="keys:relay">relay</a>, or open this page with <code>intelscope serve</code>.');
   toast(iocs.length+' checked'+(rejected.length?', '+rejected.length+' skipped':''));
 }
 
@@ -4727,16 +4762,21 @@ function trRender(){
   $('#tr-evall').disabled=!keys.length;
 }
 function trEvKeys(rows){const out=[];rows.forEach(r=>Object.entries(r.sources||{}).forEach(([n,s])=>{if(s.ok&&s.data&&Object.keys(s.data).length)out.push(r.type+'|'+r.ioc+'|'+n);}));return out;}
+/* has a key, but a page opened as a file normally cannot reach it. It is still tried: the source may change its mind. */
+function needsHelp(s){return s.browser==='blocked'&&!SERVED&&!relayOn()&&VIA.get(s.name)!=='direct';}
 function trSourcesRender(){
-  const ready=SOURCES.filter(srcReady);
+  const ready=SOURCES.filter(s=>srcReady(s)&&!needsHelp(s)),help=SOURCES.filter(s=>srcReady(s)&&needsHelp(s));
   if(DEMO)$('#tr-mode').innerHTML='<b>Demo mode</b> Answers are canned and no lookup leaves this page. Press <i>Load demo</i> for the sample indicators.';
   else $('#tr-mode').innerHTML=`<b>In-browser engine</b> This page queries the sources itself, straight from your browser. `+
-    `${ready.length} of ${SOURCES.length} sources ready. `+(relayOn()?'Relay: <code>'+esc(CFG.relay)+'</code> ('+esc(CFG.relayMode==='always'?'every call':'when a source blocks browsers')+'). ':'')+
+    `${ready.length} of ${SOURCES.length} sources ready. `+
+    (help.length?`<span class="warn">${esc(help.map(s=>s.label).join(', '))} normally refuse${help.length===1?'s':''} calls from a web page.</span> Set up a <a href="#keys" data-tabgo="keys:relay">relay</a>, or open this page with <code>intelscope serve</code>. `:'')+
+    (SERVED&&!(relayOn()&&CFG.relayMode==='always')?'Sources that block browsers are asked by the IntelScope server on this computer. ':'')+(relayOn()?'Relay: <code>'+esc(CFG.relay)+'</code> ('+esc(CFG.relayMode==='always'?'every call':'when a source blocks browsers')+'). ':'')+
     `Keys live in this browser only (<a href="#keys" data-jump="keys">API keys</a>).`;
   $('#tr-sources').innerHTML=SOURCES.map(s=>{
     const en=srcEnabled(s),cf=srcConfigured(s);
-    const st=!en?'off':!cf?'no key':BLOCKED.has(s.name)&&!VIA_RELAY.has(s.name)?'blocked by browser':VIA_RELAY.has(s.name)?'via relay':'ready';
-    const cls=en&&cf&&!(BLOCKED.has(s.name)&&!VIA_RELAY.has(s.name))?'ready':'nokey';
+    const via=VIA.get(s.name);
+    const st=!en?'off':!cf?'no key':stuck(s.name)?(SERVED?'not reached':'blocked by browser'):via==='local'?'via this computer':via==='relay'?'via relay':needsHelp(s)?'needs relay':'ready';
+    const cls=en&&cf&&!stuck(s.name)&&!needsHelp(s)?'ready':'nokey';
     return `<a class="src ${cls}" href="#keys" data-jump="keys" title="${esc(s.types.join(', '))}">${esc(s.label)}${st==='ready'?'':' &middot; '+esc(st)}</a>`;
   }).join('');
 }
@@ -5742,7 +5782,8 @@ async function ocExport(){
 const BROWSER_NOTE={
   likely:['ok','Usually answers web pages directly.'],
   unknown:['warn','May or may not answer web pages. Press Test to find out.'],
-  blocked:['bad','Normally refuses calls from web pages. Expect "blocked by the browser" unless you set up a relay (Relay tab).'],
+  blocked:['bad','Normally refuses calls from web pages. Expect "blocked by the browser" unless you set up a relay (Relay tab) or open this page with intelscope serve.'],
+  local:['ok','Refuses calls from web pages, so the IntelScope server on this computer asks it. No relay needed.'],
   own:['warn','Depends on your platform\'s CORS settings.']
 };
 const RELAY_CODE=`// IntelScope relay: a tiny Cloudflare Worker that lets this page reach sources that block web pages.
@@ -5751,7 +5792,7 @@ const RELAY_CODE=`// IntelScope relay: a tiny Cloudflare Worker that lets this p
 // Required: without TOKEN the Worker refuses every request.
 const ALLOW = ["www.virustotal.com","api.abuseipdb.com","urlhaus-api.abuse.ch","threatfox-api.abuse.ch","mb-api.abuse.ch",
   "api.greynoise.io","internetdb.shodan.io","api.platform.censys.io","search.censys.io","urlscan.io",
-  "rdap.org","api.mnemonic.no","stat.ripe.net","www.spamhaus.org"];
+  "rdap.org","api.mnemonic.no","stat.ripe.net","www.spamhaus.org","api.first.org","raw.githubusercontent.com"];
   // add your own OpenCTI host here if you use it
 function cors(req) {
   return {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -5796,7 +5837,8 @@ export default {
 function ksLoad(){
   $('#ks-mode').innerHTML=(STORAGE_OK?'':'<b>Storage blocked</b> This browser will not keep anything for this page, so keys last only until you close the tab. ')+
     '<b>Where keys live</b> <i>Save in this browser</i> keeps a key in this browser\'s local storage on this computer, as plain text, readable by anyone who can use this browser profile. '+
-    '<i>This tab only</i> keeps it until you close the tab. A key is sent only to its own source (or to your relay, if you set one up), never anywhere else.';
+    '<i>This tab only</i> keeps it until you close the tab. A key is sent only to its own source (or to your relay, if you set one up), never anywhere else.'+
+    (SERVED?' For a source that blocks browsers it passes through the IntelScope server on this computer, which does not keep it.':'');
   ksRender();
 }
 function ksRender(){
@@ -5805,7 +5847,7 @@ function ksRender(){
         value="${esc(c[f.name]||'')}" placeholder="${esc(f.hint||'')}"></div>`;
   const cards=SOURCES.map(s=>{
     const c=keysFor(s.name),org=keyOrigin(s.name),en=srcEnabled(s),cf=srcConfigured(s);
-    const bn=BROWSER_NOTE[s.browser]||BROWSER_NOTE.unknown;
+    const bn=BROWSER_NOTE[SERVED&&s.browser==='blocked'?'local':s.browser]||BROWSER_NOTE.unknown;
     const shared=!c.api_key&&sharedKey(s)?`<div class="hint">Using the key saved for ${esc(srcLabel(sharedKey(s)))}.</div>`:'';
     return `<div class="card" data-p="${esc(s.name)}">
     <h3><span class="dot"></span>${esc(s.label)} <span class="src ${en&&cf?'ready':'nokey'}">${!en?'off':cf?'ready':'no key'}</span></h3>
@@ -5824,7 +5866,8 @@ function ksRender(){
   const settings=`
   <div role="tabpanel" id="pan-keys-relay" data-panel="keys:relay" aria-labelledby="tab-keys-relay"><div class="card" data-cfg="relay">
     <h3><span class="dot"></span>Relay for sources that block web pages <span class="src ${relayOn()?'ready':'nokey'}">${relayOn()?'on':'off'}</span></h3>
-    <p class="note">Browsers only let a page read an answer when the source says web pages may call it. Shodan InternetDB, RDAP and RIPEstat normally do. VirusTotal, AbuseIPDB and Censys normally do not, so a page alone cannot use them. Two ways round it: use the <i>open</i> link in the evidence to check that source by hand, or run a small relay of your own. The relay below is a free Cloudflare Worker you set up in the Cloudflare website, no software to install. Your keys and indicators then pass through that Worker, which you control. Do not use public CORS proxies: they would see your keys.</p>
+    ${SERVED?'<p class="note"><b>You do not need this.</b> This page was opened with <code>intelscope serve</code>, and that server asks these sources for you. A relay is for the page opened as a file. Here it is used only if that server stops, or when set to <i>For every call</i>.</p>':''}
+    <p class="note">Browsers only let a page read an answer when the source says web pages may call it. Shodan InternetDB, RDAP and RIPEstat normally do. VirusTotal, AbuseIPDB and Censys normally do not, so a page alone cannot use them. Three ways round it: use the <i>open</i> link in the evidence to check that source by hand, open this page with <code>intelscope serve</code> if you have Python, or run a small relay of your own. The relay below is a free Cloudflare Worker you set up in the Cloudflare website, no software to install. Your keys and indicators then pass through that Worker, which you control. Do not use public CORS proxies: they would see your keys.</p>
     <div class="tkform">
       <div class="wide"><label for="cf-relay">Relay URL</label><input class="t" id="cf-relay" placeholder="https://intelscope-relay.yourname.workers.dev" value="${esc(CFG.relay)}" autocomplete="off" spellcheck="false"></div>
       <div><label for="cf-relaytoken">Relay token</label><input class="t" id="cf-relaytoken" type="password" value="${esc(CFG.relayToken)}" autocomplete="off" placeholder="Required: the TOKEN secret of your Worker"></div>
@@ -5882,7 +5925,7 @@ async function ksTest(s){
   try{
     const r=Object.assign({provider:s.name},await s.lookup(ioc,credsFor(s)));
     if(!r.ok)return {ok:false,message:r.error};
-    const via=VIA_RELAY.has(s.name)?' (through the relay)':BLOCKED.has(s.name)?'':' (directly from the browser)';
+    const via={relay:' (through the relay)',local:' (through the IntelScope server on this computer)',direct:' (directly from the browser)'}[VIA.get(s.name)]||'';
     return {ok:true,message:'looked up '+ioc.value+via+': '+(r.summary||'answered')};
   }catch(e){return {ok:false,message:e.message||String(e)};}
 }
@@ -6001,7 +6044,7 @@ async function cfgAction(act,card){
   if(act==='relay-save'){
     const u=$('#cf-relay').value.trim();
     if(u&&!/^https:\/\//i.test(u))return say('The relay URL must start with https://','bad');
-    CFG.relay=u;CFG.relayToken=$('#cf-relaytoken').value.trim();CFG.relayMode=$('#cf-relaymode').value;cfgSave();BLOCKED.clear();VIA_RELAY.clear();
+    CFG.relay=u;CFG.relayToken=$('#cf-relaytoken').value.trim();CFG.relayMode=$('#cf-relaymode').value;cfgSave();BLOCKED.clear();VIA.clear();
     ksRender();trSourcesRender();$('[data-cfg="relay"] .kmsg').textContent=u?'Relay saved. Use Test on a source to check it.':'Relay removed.';return;
   }
   if(act==='relay-code'){copy(RELAY_CODE,'Worker code copied');return;}
