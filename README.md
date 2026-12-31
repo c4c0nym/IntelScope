@@ -47,12 +47,6 @@ bundle) work this way. Only the command line itself, for pipelines and scripts, 
 
 ### With Python
 
-From PyPI, with [uv](https://docs.astral.sh/uv/) and nothing to keep installed, or with pip:
-
-```bash
-uvx intelscope serve --open        # or: pip install intelscope, then: intelscope serve --open
-```
-
 After cloning the repo, this serves the same page (Python 3.10 or newer):
 
 ```bash
@@ -63,6 +57,9 @@ source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.
 pip install -e .
 intelscope serve --open            # opens http://127.0.0.1:8765 in your browser
 ```
+
+Without cloning, from PyPI: `uvx intelscope serve --open` with [uv](https://docs.astral.sh/uv/), or
+`pip install intelscope` and then `intelscope serve --open`.
 
 1. Try it first with `intelscope serve --demo --open`: the same interface on canned data, no keys, no network.
 2. For real lookups, open **API keys** in the sidebar and paste a key for any source (it works with just
