@@ -1,7 +1,8 @@
 """Local web server: serves the dashboard, plus a small API for scripts.
 
-The dashboard is self-contained: it does its own lookups and keeps its own keys and tracker in the
-browser, exactly as when dashboard.html is opened as a file. It does not call this API.
+The dashboard keeps its own keys and tracker in the browser and does its own lookups, exactly as when
+dashboard.html is opened as a file. One thing is added when it is served from here: a source that refuses
+calls from web pages is asked through /api/relay (see relay.py), so no relay has to be set up for it.
 
     intelscope serve            # http://127.0.0.1:8765, live lookups with your keys
     intelscope serve --demo     # same UI, canned offline data, nothing stored
@@ -32,6 +33,7 @@ from intelscope.detect import parse_iocs
 from intelscope.enrich import Enricher, triage_order
 from intelscope.models import IOC, IOCType
 from intelscope.providers import REGISTRY, build_providers
+from intelscope.relay import RelayError, forward
 from intelscope.tracker import (
     TLP_LEVELS,
     Tracker,
@@ -53,12 +55,22 @@ class ApiError(Exception):
         self.code = code
 
 
-def demo_html() -> bytes:
-    """The page with its demo switch on: canned answers, and no lookup of any kind."""
+def marked_html(mark: bytes) -> bytes:
+    """The page with a switch on its <html> tag. The file itself has none, so opened alone it stands alone."""
     page = dashboard_html()
     if page.count(b'<html lang="en">', 0, 200) != 1:
-        raise RuntimeError("dashboard.html has no <html> tag to mark as demo")
-    return page.replace(b'<html lang="en">', b'<html lang="en" data-demo>', 1)
+        raise RuntimeError("dashboard.html has no <html> tag to mark")
+    return page.replace(b'<html lang="en">', b'<html lang="en" ' + mark + b'>', 1)
+
+
+def demo_html() -> bytes:
+    """The page with its demo switch on: canned answers, and no lookup of any kind."""
+    return marked_html(b"data-demo")
+
+
+def served_html() -> bytes:
+    """The page, told that this server can make the calls a browser may not."""
+    return marked_html(b"data-served")
 
 
 def dashboard_html() -> bytes:
@@ -350,7 +362,7 @@ def make_handler(state: _State) -> type[BaseHTTPRequestHandler]:
                 return self._json(403, {"error": "bad host"})
             path = urlsplit(self.path).path
             if path in ("/", "/index.html"):
-                body = demo_html() if state.demo else dashboard_html()
+                body = demo_html() if state.demo else served_html()
                 return self._send(200, body, "text/html; charset=utf-8")
             if path == "/api/health":
                 return self._json(
@@ -387,7 +399,7 @@ def make_handler(state: _State) -> type[BaseHTTPRequestHandler]:
                 return self._json(403, {"error": "bad token"})
             try:
                 self._json(200, self._dispatch(route, self._body()))
-            except ApiError as exc:
+            except (ApiError, RelayError) as exc:
                 self._json(exc.code, {"error": str(exc)})
             except KeyError:
                 self._json(404, {"error": "not found"})
@@ -407,6 +419,10 @@ def make_handler(state: _State) -> type[BaseHTTPRequestHandler]:
                 if len(lines) > MAX_IOCS:
                     raise ApiError(f"at most {MAX_IOCS} lines per request", 413)
                 return {"id": state.start_enrich(lines)}
+            if route == "/api/relay":
+                if state.demo:
+                    raise ApiError("demo mode makes no lookups", 403)
+                return forward(doc)
             if route == "/api/enrich/status":
                 return state.enrich_status(str(doc.get("id") or ""))
             if route == "/api/tracker/import":
