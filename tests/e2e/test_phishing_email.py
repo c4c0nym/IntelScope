@@ -104,6 +104,9 @@ def test_sender_checks(page):  # noqa: F811
     m = read(page, message(Authentication_Results=ok))
     assert m["findings"] == [] and m["sender"] == "45.83.64.1" and m["auth"]["by"] == ""
 
+    broken = read(page, message(Authentication_Results="mx.victim.example; spf=pass smtp.mailfrom=sender.test; dmarc=permerror header.from=sender.test"))
+    assert "forged" not in said(broken) and "not proven: DMARC says permerror" in said(broken)  # a broken record is not a forged sender
+
     # the sender can add a result of its own: only the top one, from your own server, counts
     raw = f"Authentication-Results: mx.victim.example; dmarc=fail header.from=bank.test\r\nAuthentication-Results: evil.test; dmarc=pass header.from=bank.test\r\nFrom: a@bank.test\r\nTo: {JANE}\r\n\r\nx"
     assert "DMARC says fail" in said(read(page, raw))
@@ -161,6 +164,11 @@ tps://five.test/">5</a><a href="mailto:a@b.test">m</a><a href="/relative">r</a><
     assert "Microsoft Safe Links" in got["https://evil.test/x?a=1"]["where"]
     assert not got["https://pixel.test/o.gif"]["on"] and not got["https://intranet.victim.example/"]["on"]
     assert "shows www.bank.test but goes to evil.test" in said(m) and "data:" in said(m) and "bare address" in said(m) and "shows invoice" not in said(m)
+
+
+def test_a_disguised_address_is_shown_as_it_really_is(page):  # noqa: F811
+    m = read(page, message('<a href="http://010036057340/a">x</a><a href="http://2997024026/b">y</a>', text="-"))
+    assert {"http://64.120.94.224/a", "http://178.162.245.26/b"} <= set(on(m)) and "bare address" in said(m)
 
 
 def test_attachments(page):  # noqa: F811
@@ -227,6 +235,11 @@ def test_broken_and_unsupported_files_get_a_reason(page):  # noqa: F811
     assert read(page, "From: a@b.test\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\ncut off https://cut.test/x")["items"]
     hidden = read(page, "From: a@b.test\r\nContent-Type: multipart/mixed; boundary=b_\r\n\r\n--b\r\n\r\n<a href='https://hid.test/x'>y</a>\r\n--b--")
     assert "https://hid.test/x" in on(hidden) and "put together wrongly" in said(hidden)
+    quote_left_open = ('From: a@b.test\r\nContent-Type: multipart/mixed;\r\n\tboundary="b1\r\n\r\n--b1\r\nContent-Type: text/htm\r\n'
+                       'Content-Disposition: inline; filename="Email.htm\r\n\r\n<a href="https://open.test/x">y</a>\r\n--b1--')
+    m = read(page, quote_left_open)
+    assert [f["name"] for f in m["files"]] == ["Email.htm"] and "https://open.test/x" in on(m)
+    assert on(read(page, "Content-Type: text/plain\r\n\r\nhttps://few.test/x"), "url") == ["https://few.test/x"]
     assert on(read(page, "From: a@b.test\r\nContent-Type: text\r\n\r\nhttps://t.test/x"), "url") == ["https://t.test/x"]
     assert read(page, "From: a@b.test\r\nContent-Type: text/html\r\n\r\n")["links"] == []
     assert read(page, "From: a@b.test\r\nContent-Type: text/plain; charset=nonsense\r\nContent-Transfer-Encoding: base64\r\n\r\n%%%")["files"] == []

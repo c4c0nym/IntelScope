@@ -6325,7 +6325,7 @@ function phParam(v){   /* 'text/html; charset="utf-8"; name*0*=utf-8\'\'...' */
   const par={},ext={};let first='';
   for(const m of (';'+v).matchAll(/;\s*(?:([^\s=;"]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]*))|([^;]*))/gs)){
     if(!m[1]){if(!first)first=(m[4]||'').trim().toLowerCase();continue;}
-    const k=m[1].toLowerCase(),val=m[2]!==undefined?m[2].replace(/\\(.)/gs,'$1'):(m[3]||'').trim();
+    const k=m[1].toLowerCase(),val=m[2]!==undefined?m[2].replace(/\\(.)/gs,'$1'):(m[3]||'').trim().replace(/^"/,'');   /* a quote that is never closed: mail programs accept it */
     const x=k.match(/^([^*]+)(?:\*(\d+))?(\*)?$/);
     if(x&&(x[2]||x[3]))(ext[x[1]]=ext[x[1]]||[]).push([+(x[2]||0),!!x[3],val]);else if(!(k in par))par[k]=phWords(val);
   }
@@ -6563,13 +6563,13 @@ function phNear(a,b){   /* "examp1e.com", "exarnple.com", "exmple.com" against "
 }
 async function phRead(raw){
   const mail=phParse(raw),h=mail.headers;
-  if(!h.some(x=>['from','to','subject','received','date','message-id'].includes(x[0])))throw new Error('no mail headers found: this does not look like the source of an email');
+  if(!h.some(x=>['from','to','subject','received','date','message-id','content-type'].includes(x[0])))throw new Error('no mail headers found: this does not look like the source of an email');
   const who=phWho(h),own=[...new Set(who.map(a=>regDomain(a.split('@')[1])))].filter(d=>!FREEMAIL.has(d));
   const from=phAddress(phGet(h,'from')),reply=phAddress(phGet(h,'reply-to')),ret=phAddress(phGet(h,'return-path')),auth=phAuth(h),hops=phHops(h);
   const sender=phSender(auth,hops),{links,odd,form}=phLinks(mail),files=[];
   for(const f of mail.files)files.push(await phFile(f));
   const reg=d=>d?regDomain(d):'',best=l=>(l.find(x=>x.r==='pass')||l[0]||{r:''}).r,dmarc=best(auth.dmarc),spf=best(auth.spf),dkim=best(auth.dkim);
-  const proved=dmarc==='pass',failed=/^(fail|permerror)$/.test(dmarc)||(!dmarc&&/^(fail|softfail)$/.test(spf)&&dkim!=='pass');
+  const proved=dmarc==='pass',failed=dmarc==='fail'||(!dmarc&&/^(fail|softfail)$/.test(spf)&&dkim!=='pass');
   const out=[],say=(level,text)=>out.push({level,text});
   const isOwn=d=>own.includes(reg(d));
   if(phAll(h,'from').length>1)say('bad','There is more than one From line. Mail programs may each show another sender.');
