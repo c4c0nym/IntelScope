@@ -796,6 +796,7 @@ input.sw2:checked::after{transform:translateX(15px);background:var(--paper)}
     <div class="tabs" role="tablist" aria-label="Triage results" data-tabs="triage">
       <button role="tab" type="button" id="tab-triage-results" data-tab="results" data-ic="list" aria-controls="pan-triage-results">Results</button>
       <button role="tab" type="button" id="tab-triage-save" data-tab="save" data-ic="download" aria-controls="pan-triage-save">Save and export</button>
+      <button role="tab" type="button" id="tab-triage-hunt" data-tab="hunt" data-ic="search" aria-controls="pan-triage-hunt">Hunt</button>
     </div>
     <div role="tabpanel" id="pan-triage-results" data-panel="triage:results" aria-labelledby="tab-triage-results">
     <div class="card" style="overflow-x:auto">
@@ -846,6 +847,22 @@ input.sw2:checked::after{transform:translateX(15px);background:var(--paper)}
           <button class="tile" data-ic="folderplus" id="tr-case"><b>Log to case</b><span>Adds what passes the filter to the case file</span></button>
         </div>
       </div>
+      </div>
+    </div>
+    <div role="tabpanel" id="pan-triage-hunt" data-panel="triage:hunt" aria-labelledby="tab-triage-hunt" hidden>
+      <div class="card">
+        <h3><span class="dot"></span>Did we see this here?</h3>
+        <p class="note">A query to search your own logs for the results above. Copy it into your console. It is written in this page and nothing is sent.</p>
+        <div class="tkform">
+          <div><label for="hq-for">Query for</label><select class="t" id="hq-for"></select></div>
+          <div><label for="hq-rows">Results</label><select class="t" id="hq-rows"><option value="malicious">Malicious only</option><option value="bad">Malicious and suspicious</option></select></div>
+          <div><label for="hq-days">Look back</label><select class="t" id="hq-days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></div>
+          <div id="hq-index-box" hidden><label for="hq-index">Splunk index</label><input class="t" id="hq-index" maxlength="200" placeholder="* (or: proxy, dns)" autocomplete="off" spellcheck="false"></div>
+          <div class="wide"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="hq-hosts" checked> Also search the host of each malicious link, not only the full link</label></div>
+        </div>
+        <p class="note" id="hq-note" style="margin-top:10px" aria-live="polite"></p>
+        <textarea class="t" id="hq-out" readonly spellcheck="false" aria-label="Hunting query" style="min-height:300px;white-space:pre;overflow:auto"></textarea>
+        <div class="row"><button class="btn p" data-ic="copy" id="hq-copy">Copy query</button><button class="btn" data-ic="download" id="hq-dl">Download</button></div>
       </div>
     </div>
   </section>
@@ -2079,6 +2096,7 @@ function tab(group,name){
   btns.forEach(b=>{const on=b.dataset.tab===name;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});
   $$(`[data-panel^="${group}:"]`).forEach(p=>{p.hidden=p.dataset.panel!==group+':'+name;});
   stSet('tabs',TABS,'session');
+  if(group==='triage')huntRender();
 }
 function tabWire(){
   const was=stGet('tabs',{},'session')||{};
@@ -4717,7 +4735,7 @@ function trRender(){
   $$('[data-pv]',$('#tr-table')).forEach(b=>b.addEventListener('click',()=>{$('#q').value=rows[+b.dataset.pv].ioc;classify();pivot();}));
   $$('[data-tk]',$('#tr-table')).forEach(b=>b.addEventListener('click',()=>trackSend([rows[+b.dataset.tk].ioc])));
   $('#tr-resume').hidden=!TR.unfinished||TR.running;
-  trKeep();
+  trKeep();huntRender();
   $('#tab-triage-results').dataset.n=TR.results.length;
   const ex=$('#ex-rows');ex.options[0].textContent='All results ('+TR.results.length+')';ex.options[1].textContent=TR.filter?'Only '+TR.filter+' ('+rows.length+')':'Only what passes the filter';
   ex.options[1].disabled=!TR.filter;if(!TR.filter)ex.value='all';
@@ -4839,6 +4857,186 @@ function trSend(values){
   $('#tr-in').value=values.join('\n');go('triage');
   if(SOURCES.some(srcReady))toast(values.length+' indicator(s) ready, press Run triage');
   else trRun();
+}
+
+/* ---- hunting queries ----
+   "Did we see this here?" as a query for your own logs. Pure text work: nothing is sent, you paste it yourself.
+   An indicator is written by an attacker, so each value is checked or escaped before it goes into a query. */
+const HUNT={
+  defender:{label:'Microsoft Defender XDR (KQL)',ext:'kql',build:huntDefender},
+  sentinel:{label:'Microsoft Sentinel (KQL)',ext:'kql',build:huntSentinel},
+  splunk:{label:'Splunk (SPL)',ext:'spl',build:huntSplunk},
+  sigma:{label:'Sigma rules',ext:'yml',build:huntSigma}
+};
+/* a URL the way logs write it: no scheme (often missing), no fragment (never sent), and nothing that could end a string */
+function huntUrl(v){
+  let u;try{u=new URL(v);}catch(e){return null;}
+  const rest=v.replace(/^[a-z][a-z0-9+.-]*:\/\/[^\/?#]*/i,'').replace(/#.*$/s,'');
+  const safe=rest.replace(/[^\x21-\x7e]/gu,c=>{try{return encodeURIComponent(c);}catch(e){return '%EF%BF%BD';}})
+    .replace(/\\/g,'/').replace(/["`^<>{}|]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+  return {host:u.hostname.toLowerCase().replace(/\.$/,''),port:u.port,path:safe==='/'?'':safe};
+}
+function huntSet(rows,o){
+  const s={ips:[],domains:[],urls:[],emails:[],hashes:{md5:[],sha1:[],sha256:[]},shared:[],skipped:{},n:0};
+  const add=(list,v)=>{if(!list.includes(v))list.push(v);};
+  const al=alBuild(),ip=v=>add(s.ips,v.replace(/^\[|\]$/g,'').split('%')[0]);
+  for(const r of rows){
+    if(r.type==='ipv4'||r.type==='ipv6')ip(r.ioc);
+    else if(r.type==='domain')add(s.domains,r.ioc.toLowerCase());
+    else if(r.type==='email')add(s.emails,r.ioc.toLowerCase());
+    else if(s.hashes[r.type])add(s.hashes[r.type],r.ioc.toLowerCase());
+    else if(r.type==='url'){
+      const u=huntUrl(r.ioc);if(!u)continue;
+      const bare=u.host.replace(/^\[|\]$/g,''),isip=!!(parseIPv4(bare)||parseIPv6(bare));
+      if(u.path)add(s.urls,u.host+(u.port?':'+u.port:'')+u.path);
+      /* the host of a link is worth a search of its own, except where everyone has pages */
+      const common=!isip&&(USER_CONTENT_HOSTS.some(h=>under(bare,h))||!!alMatch({type:'domain',value:bare},al));
+      if(common&&u.path)add(s.shared,bare);
+      else if(o.hosts||!u.path)isip?ip(bare):add(s.domains,bare);
+    }else{s.skipped[r.type]=(s.skipped[r.type]||0)+1;continue;}
+    s.n++;
+  }
+  return s;
+}
+const huntCount=s=>[[s.ips.length,'IP'],[s.domains.length,'domain'],[s.urls.length,'URL'],[s.emails.length,'mail address','mail addresses'],
+  [Object.values(s.hashes).reduce((a,h)=>a+h.length,0),'hash','hashes']].filter(x=>x[0]).map(([n,a,b])=>n+' '+(n===1?a:b||a+'s')).join(', ');
+const huntTitle=(s,o)=>`IntelScope, ${o.now.toISOString().slice(0,10)}, TLP:${o.tlp}: ${huntCount(s)}`;
+const HUNT_NOTE='No results only means: not in these logs, in this period.';
+
+/* ---- KQL ---- */
+const kqlList=(name,l)=>l.length?`let ${name} = dynamic([${l.length>3?'\n  ':''}${l.map(v=>JSON.stringify(v)).join(l.length>3?',\n  ':', ')}${l.length>3?'\n':''}]);\n`:'';
+const kqlHost=col=>`extract(@"^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@]*@)?(\\[[0-9a-f:]+\\]|[^/:?#]+)", 1, tolower(${col}))`;
+function kqlHead(s,o,note){
+  return `// ${huntTitle(s,o)}\n// ${HUNT_NOTE}\n${note}let lookback = ${o.days}d;\n`+kqlList('ips',s.ips)+kqlList('domains',s.domains)+
+    (s.domains.length?`let domain_re = @"(^|\\.)(${s.domains.map(d=>d.replace(/[^a-z0-9_-]/g,'\\$&')).join('|')})\\.?$";\n`:'')+
+    kqlList('urls',s.urls)+kqlList('emails',s.emails)+['sha256','sha1','md5'].map(h=>kqlList(h,s.hashes[h])).join('');
+}
+const kqlOr=l=>l.filter(Boolean).join(' or ');
+const kqlUnion=(l,time)=>`union isfuzzy=true\n${l.map(q=>'(\n  '+q.trim().replace(/\n/g,'\n  ')+'\n)').join(',\n')}\n| sort by ${time} desc\n`;
+/* column that may hold a URL or only a host: narrow down fast on whole words, then check the host itself */
+function kqlUrl(s,col,first){
+  const u=s.urls.length&&`${col} has_any (urls)`,d=s.domains.length;
+  const wide=kqlOr([first,d&&`${col} has_any (domains)`,u]),exact=kqlOr([first,d&&'Host matches regex domain_re',u]);
+  return wide&&`| where ${wide}\n| extend Host = ${kqlHost(col)}\n| where ${exact}\n`;
+}
+const kqlHash=(s,cols)=>kqlOr(['sha256','sha1','md5'].map(h=>s.hashes[h].length&&`${cols[h]} in~ (${h})`));
+function kqlMail(s,T){
+  const from=kqlOr([s.emails.length&&'SenderFromAddress in~ (emails) or SenderMailFromAddress in~ (emails)',
+    s.domains.length&&'tolower(SenderFromDomain) matches regex domain_re',s.ips.length&&'SenderIPv4 in (ips) or SenderIPv6 in (ips)']);
+  const link=kqlUrl(s,'Url'),since=`| where ${T} > ago(lookback)\n`;
+  return [
+    from&&`EmailEvents\n${since}| where ${from}\n| project ${T}, Source = "Email received", Device = "", Account = RecipientEmailAddress, Indicator = SenderFromAddress, Detail = strcat(DeliveryAction, ": ", Subject)`,
+    link&&`EmailUrlInfo\n${since}${link}| join kind=inner (EmailEvents | where ${T} > ago(lookback) | project NetworkMessageId, RecipientEmailAddress, Subject, DeliveryAction) on NetworkMessageId\n| project ${T}, Source = "Link in email", Device = "", Account = RecipientEmailAddress, Indicator = Url, Detail = strcat(DeliveryAction, ": ", Subject)`,
+    link&&`UrlClickEvents\n${since}${link}| project ${T}, Source = "Link clicked", Device = IPAddress, Account = AccountUpn, Indicator = Url, Detail = ActionType`,
+    s.hashes.sha256.length&&`EmailAttachmentInfo\n${since}| where SHA256 in~ (sha256)\n| project ${T}, Source = "Email attachment", Device = "", Account = RecipientEmailAddress, Indicator = SHA256, Detail = FileName`
+  ];
+}
+function huntDefender(s,o){
+  const T='Timestamp',since=`| where ${T} > ago(lookback)\n`,ip=s.ips.length&&'RemoteIP in (ips)',net=kqlUrl(s,'RemoteUrl',ip);
+  const hash=kqlHash(s,{sha256:'SHA256',sha1:'SHA1',md5:'MD5'}),seen='Indicator = case(SHA256 != "", SHA256, SHA1 != "", SHA1, MD5)';
+  return kqlHead(s,o,'// Microsoft Defender portal: Hunting > Advanced hunting\n')+kqlUnion([
+    net&&`DeviceNetworkEvents\n${since}${ip?'| extend RemoteIP = replace_string(RemoteIP, "::ffff:", "")\n':''}${net}| project ${T}, Source = "Network connection", Device = DeviceName, Account = InitiatingProcessAccountName, Indicator = ${ip?'iff(RemoteIP in (ips), RemoteIP, RemoteUrl)':'RemoteUrl'}, Detail = strcat(ActionType, ": ", InitiatingProcessFileName)`,
+    hash&&`DeviceFileEvents\n${since}| where ${hash}\n| project ${T}, Source = "File", Device = DeviceName, Account = InitiatingProcessAccountName, ${seen}, Detail = strcat(ActionType, ": ", FolderPath)`,
+    hash&&`DeviceProcessEvents\n${since}| where ${hash}\n| project ${T}, Source = "Process", Device = DeviceName, Account = AccountName, ${seen}, Detail = ProcessCommandLine`,
+    ...kqlMail(s,T)].filter(Boolean),T);
+}
+function huntSentinel(s,o){
+  const T='TimeGenerated',span='starttime=ago(lookback), endtime=now()',ip=s.ips.length,d=s.domains.length,u=s.urls.length;
+  /* not every parser fills every column, and a missing one would stop the whole query */
+  const col=n=>`tostring(column_ifexists("${n}", ""))`,pick=(...l)=>`coalesce(${l.map(col).join(', ')})`;
+  const any=[ip&&'ips',d&&'domains',u&&'urls'].filter(Boolean);
+  const hash=(p,all)=>kqlHash(s,{sha256:col(p+'SHA256'),sha1:col(p+'SHA1'),md5:col(p+'MD5')});
+  const hashes=['sha256','sha1','md5'].filter(h=>s.hashes[h].length),list=l=>l.length>1?`array_concat(${l.join(', ')})`:l[0];
+  const web=kqlOr([ip&&'Host in (ips)',d&&'Host matches regex domain_re',u&&'Url has_any (urls)']);
+  return kqlHead(s,o,'// Uses the built-in ASIM parsers (_Im_...), so it covers every connector they support\n')+kqlUnion([
+    d&&`_Im_Dns(${span}, domain_has_any=domains)\n| where tolower(DnsQuery) matches regex domain_re\n| project ${T}, Source = "DNS query", Device = ${pick('SrcHostname','SrcIpAddr','Dvc')}, Account = ${col('SrcUsername')}, Indicator = DnsQuery, Detail = ${col('DnsResponseName')}`,
+    ip&&`_Im_NetworkSession(${span}, ipaddr_has_any_prefix=ips)\n| where DstIpAddr in (ips) or SrcIpAddr in (ips)\n| project ${T}, Source = "Network session", Device = ${pick('SrcHostname','DvcHostname','Dvc')}, Account = ${col('SrcUsername')}, Indicator = iff(DstIpAddr in (ips), DstIpAddr, SrcIpAddr), Detail = strcat(SrcIpAddr, " > ", DstIpAddr, " ", ${col('DvcAction')})`,
+    any.length&&`_Im_WebSession(${span}, url_has_any=${list(any)})\n| extend Host = trim(@"[\\[\\]]", ${kqlHost('Url')})\n| where ${web}\n| project ${T}, Source = "Web request", Device = ${pick('SrcHostname','SrcIpAddr','Dvc')}, Account = ${col('SrcUsername')}, Indicator = Url, Detail = ${col('EventResultDetails')}`,
+    hashes.length&&`_Im_FileEvent(${span}, hashes_has_any=${list(hashes)})\n| where ${hash('TargetFile')}\n| project ${T}, Source = "File", Device = ${pick('DvcHostname','Dvc')}, Account = ${col('ActorUsername')}, Indicator = ${pick('TargetFileSHA256','TargetFileSHA1','TargetFileMD5')}, Detail = ${col('TargetFilePath')}`,
+    hashes.length&&`_Im_ProcessCreate(${span}, hashes_has_any=${list(hashes)})\n| where ${hash('TargetProcess')}\n| project ${T}, Source = "Process", Device = ${pick('DvcHostname','Dvc')}, Account = ${col('TargetUsername')}, Indicator = ${pick('TargetProcessSHA256','TargetProcessSHA1','TargetProcessMD5')}, Detail = ${col('TargetProcessName')}`,
+    ip&&`SigninLogs\n| where ${T} > ago(lookback)\n| where IPAddress in (ips)\n| project ${T}, Source = "Sign-in", Device = "", Account = UserPrincipalName, Indicator = IPAddress, Detail = AppDisplayName`,
+    ...kqlMail(s,T)].filter(Boolean),T);
+}
+
+/* ---- SPL ---- */
+const splIndex=v=>{const l=String(v||'').split(/[\s,]+/).filter(x=>/^[a-z0-9_*][a-z0-9_*-]*$/i.test(x));return l.length?l:['*'];};
+/* a character class instead of a backslash: SPL and the regex engine both read backslashes */
+const splRe=v=>v.replace(/[^\w~!@%&=:;,\/ -]/g,'[$&]').replace(/\[\]\]/g,'[]]');
+function huntSplunk(s,o){
+  const v6=s.ips.filter(i=>i.includes(':')),plain=[...s.ips.filter(i=>!i.includes(':')),...s.hashes.sha256,...s.hashes.sha1,...s.hashes.md5];
+  const named=[...s.urls,...s.emails],other=[...plain,...v6];
+  const re=[named.map(splRe).join('|'),
+    s.domains.length&&`(?:[\\w-]+[.])*(?:${s.domains.map(splRe).join('|')})(?![\\w-]|[.]\\w)`,
+    plain.length&&`(?:${plain.map(splRe).join('|')})(?!\\w|[.]\\d)`,   /* a port may follow */
+    v6.length&&`(?:${v6.map(splRe).join('|')})(?![\\w:])`].filter(Boolean).join('|');
+  const idx=splIndex(o.index).map(i=>'index='+i);
+  return `${idx.length>1?'('+idx.join(' OR ')+')':idx[0]} earliest=-${o.days}d@d latest=now\n    (${[...new Set([...s.domains,...named,...other])].map(v=>`"${v}"`).join('\n     OR ')})\n`+
+    `    \`\`\` ${huntTitle(s,o)} \`\`\`\n    \`\`\` ${HUNT_NOTE} \`\`\`\n`+
+    `| rex field=_raw max_match=0 "(?i)(?<![\\w.-])(?<indicator>${re})"\n| where isnotnull(indicator)\n| mvexpand indicator\n| eval indicator=lower(indicator)\n`+
+    '| stats count min(_time) as first_seen max(_time) as last_seen values(host) as hosts by indicator index sourcetype\n'+
+    '| convert ctime(first_seen) ctime(last_seen)\n| sort - count\n';
+}
+
+/* ---- Sigma ---- */
+const ymlStr=v=>"'"+v.replace(/'/g,"''")+"'";
+const sigVal=v=>v.replace(/[?*]/g,'\\$&');   /* wildcards in Sigma */
+async function huntSigma(s,o){
+  const list=(k,l,pad='        ')=>`${pad}${k}:\n${l.map(v=>`${pad}    - ${ymlStr(v)}`).join('\n')}\n`,rules=[];
+  const rule=async(what,about,source,parts,names)=>{
+    const sel=parts.filter(Boolean);
+    const id=await uuid5(STIX_NS,'sigma|'+what+'|'+sel.join(''));
+    rules.push(`title: ${what}\nid: ${id}\nstatus: experimental\ndescription: ${ymlStr(about)}\n`+
+      `author: IntelScope\ndate: ${o.now.toISOString().slice(0,10)}\ntags:\n    - tlp.${o.tlp.toLowerCase().replace('+','-')}\nlogsource:\n${source}detection:\n${sel.join('')}`+
+      `    condition: ${sel.length>1?'1 of sel_*':sel[0].match(/sel_\w+/)[0]}\nfalsepositives:\n    - Lookups by your own analysts or security tools\nlevel: high\n`);
+  };
+  const hosts=[...s.domains,...s.ips.map(i=>i.includes(':')?'['+i+']':i)];
+  const split=s.urls.map(u=>u.match(/^(\[[^\]]*\]|[^:\/?]+)(?::\d+)?(.*)$/)).filter(Boolean);
+  if(s.domains.length)await rule('DNS Query For A Triaged Domain','A host looked up a domain that was triaged as bad.','    category: dns\n',
+    ['    sel_exact:\n'+list('query',s.domains),'    sel_sub:\n'+list('query|endswith',s.domains.map(d=>'.'+d))]);
+  if(s.ips.length)await rule('Connection To A Triaged IP Address','A connection to or from an address that was triaged as bad.','    category: firewall\n',
+    ['    sel_dst:\n'+list('dst_ip',s.ips),'    sel_src:\n'+list('src_ip',s.ips)]);
+  if(hosts.length||split.length)await rule('Web Request To A Triaged Host Or URL','A web request to a host or URL that was triaged as bad.','    category: proxy\n',
+    [hosts.length&&'    sel_host:\n'+list('cs-host',hosts),s.domains.length&&'    sel_sub:\n'+list('cs-host|endswith',s.domains.map(d=>'.'+d)),
+     s.urls.length&&'    sel_url:\n'+list('c-uri|contains',s.urls.map(sigVal)),
+     split.length&&'    sel_path:\n'+split.map(m=>`        - cs-host: ${ymlStr(m[1])}\n          c-uri|startswith: ${ymlStr(sigVal(m[2]))}\n`).join('')]);
+  const h=Object.entries({SHA256:s.hashes.sha256,SHA1:s.hashes.sha1,MD5:s.hashes.md5}).flatMap(([k,l])=>l.map(v=>k+'='+v.toUpperCase()));
+  if(h.length)await rule('Process Started From A Triaged File','A program started whose hash was triaged as bad.','    category: process_creation\n    product: windows\n',
+    ['    sel_hash:\n'+list('Hashes|contains',h)]);
+  return `# ${huntTitle(s,o)}\n# ${HUNT_NOTE}\n`+rules.join('---\n');
+}
+
+/* ---- the Hunt tab ---- */
+let huntText='';
+function huntRows(){
+  const bad=$('#hq-rows').value==='bad';
+  return TR.results.filter(r=>!r.allowlisted&&(r.verdict==='malicious'||(bad&&r.verdict==='suspicious')));
+}
+async function huntRender(){
+  if($('#pan-triage-hunt').hidden)return;
+  const to=$('#hq-for').value,rows=huntRows(),o={days:+$('#hq-days').value,tlp:$('#ts-tlp').value||'AMBER',hosts:$('#hq-hosts').checked,index:$('#hq-index').value,now:new Date()};
+  const s=huntSet(rows,o),mailOnly=to==='sigma'&&s.emails.length>0&&!huntCount({...s,emails:[]}),text=s.n&&!mailOnly?await HUNT[to].build(s,o):'';
+  if(to!==$('#hq-for').value)return;   /* changed while this one was being written */
+  huntText=text;
+  $('#hq-index-box').hidden=to!=='splunk';$('#hq-days').disabled=to==='sigma';
+  $('#hq-out').value=text;$('#hq-copy').disabled=$('#hq-dl').disabled=!text;
+  const bits=[text?`Searches for ${huntCount(s)}. TLP:${o.tlp}, as set under Save and export.`
+    :mailOnly?'Sigma has no standard field for a mail address: pick another query.'
+    :TR.results.length?'No '+($('#hq-rows').value==='bad'?'malicious or suspicious':'malicious')+' results to search for.':'Run a triage first, or load the demo.'];
+  const left=Object.entries(s.skipped).map(([k,n])=>n+' '+(k==='cve'?'CVE':k));
+  if(to==='sigma'&&s.emails.length)left.push(s.emails.length+(s.emails.length===1?' mail address':' mail addresses'));
+  if(text&&left.length)bits.push('Left out, not something these logs can match: '+left.join(', ')+'.');
+  if(text&&s.shared.length)bits.push('Only the full link is searched on shared or allowlisted hosts: '+s.shared.join(', ')+'.');
+  if(text.length>60000)bits.push('This is a long query ('+Math.round(text.length/1000)+' KB). If your console refuses it, triage in smaller groups.');
+  $('#hq-note').textContent=bits.join(' ');
+}
+function huntWire(){
+  $('#hq-for').innerHTML=Object.entries(HUNT).map(([k,h])=>`<option value="${k}">${esc(h.label)}</option>`).join('');
+  const was=stGet('hunt',{})||{};
+  if(HUNT[was.to])$('#hq-for').value=was.to;
+  if(typeof was.index==='string')$('#hq-index').value=was.index;
+  $('#pan-triage-hunt').addEventListener('input',()=>{stSet('hunt',{to:$('#hq-for').value,index:$('#hq-index').value});huntRender();});
+  $('#hq-copy').addEventListener('click',()=>copy(huntText,'Query copied'));
+  $('#hq-dl').addEventListener('click',()=>{const to=$('#hq-for').value;dl('intelscope-hunt-'+to+'-'+Date.now()+'.'+HUNT[to].ext,huntText,'text/plain');});
 }
 
 /* ---- exports ---- */
@@ -6181,7 +6379,7 @@ function wireOpenCTI(){
 function trWire(){
   wireOpenCTI();
   $('#tr-go').addEventListener('click',()=>trRun());
-  rpWire();trKeepWire();
+  rpWire();trKeepWire();huntWire();
   evWireToggle($('#tr-table'),TR.open);
   $('#tr-evall').addEventListener('click',()=>{const k=trEvKeys(trShown());const all=k.every(x=>TR.open.has(x));k.forEach(x=>all?TR.open.delete(x):TR.open.add(x));trRender();});
   $('#tr-clear').addEventListener('click',()=>{if(TR.running)return;$('#tr-in').value='';trSet([],'run');$('#tr-prog').textContent='';$('#rp-card').hidden=true;trRender();});
