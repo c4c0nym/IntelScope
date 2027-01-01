@@ -66,6 +66,7 @@ Source: `src/intelscope/server.py`.
 | Pasted reports | `rpScan` in `dashboard.html`. | Read as text in the browser. Matches go through the same classifier as pasted indicators and are shown escaped. Nothing is looked up until the user starts it from the review list. |
 | Imported CLI JSON and case logs | Handled in the browser by `dashboard.html`. | Entries need a known type and verdict (or a value and time). Everything shown is escaped. |
 | Restored backup | `cleanBackup` in `dashboard.html`. | Rebuilt from known fields only; indicators, TLP, dates and row ids are validated and anything else is dropped. Before restoring, the page lists what the file holds, including any relay or platform address that would receive keys. |
+| Reported email (`.eml`) | `phParse`, `phRead` in `dashboard.html`. | Parsed, never rendered: HTML goes through an inert `DOMParser` document, so no script, picture or link loads, and every value is escaped. Size, number of parts and nesting are capped. The message is not stored. Recipient addresses are removed from links (plain, percent-encoded, base64 or hex) before triage; a code that only the sender can read is not recognised. |
 | Local files passed with `-f` / `--asn-blocklist` | cli.py, cli.py, allowlist.py | Read as local files. Not network input. |
 | Provider responses | providers/*.py via `base.py` | Errors are caught and reported per source (base.py). Responses are not executed. |
 

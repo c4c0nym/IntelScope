@@ -83,6 +83,7 @@ and case file there. It does not share them with the command line. Load the outp
 | **IOC tracker** | Keep indicators with TLP, context, source and date; search, edit, export as Markdown ([details](#ioc-tracker)) |
 | **API keys** | Enter, test and save the keys for every source without touching a file ([details](#api-keys)) |
 | **Search, Usernames, Email, Images, Geo, Network, Darkweb** | Collection tools and a curated library of resources |
+| **Phishing email** | Reads a reported `.eml`: sender checks, real link targets, attachments, then on to triage ([details](#check-a-reported-email)) |
 | **Ransom note triage, Artifact lab, Crypto trail** | Local validators and parsers: checksums, EXIF, hashing, timestamps |
 | **Case file** | A timestamped, hashed working log you can export and re-import |
 | **Playbooks, Library, OPSEC** | Reference |
@@ -144,6 +145,21 @@ The pasted text, the ticks in the report list and the results come back when the
 or cut off keeps its answers and shows **Continue run**, which only does the lookups that are missing or failed. This
 is kept for the tab only: closing the tab or pressing **Clear** removes it. If a very large run does not fit, the
 evidence details are dropped first and the page says so.
+
+### Check a reported email
+
+Drop an `.eml` file under **Phishing email**, or paste the message source. It is read in the page: nothing is uploaded, no picture or
+link is loaded, and it is gone after a reload. You see:
+
+- **Who sent it:** the SPF, DKIM and DMARC results your mail server recorded, the server that delivered it, and the route it took.
+- **What stands out:** a forged sender, answers that go elsewhere, a link that shows one address and opens another, a lookalike of
+  the recipient's own domain, a login form, or a risky, disguised or password-protected attachment. These are facts to weigh, not a verdict.
+- **Indicators:** links (also behind Microsoft Safe Links, Proofpoint, Barracuda and Google redirects), hosts, addresses and
+  attachment hashes, to triage, track or copy as a defanged summary. An email attached to a report opens on its own.
+
+The recipient is a victim, so their address is left out of triage and the summary. A link loses the parts that hold an email address,
+also when encoded. A random code in a link can still identify someone, so look through the list first. Outlook `.msg` files are not
+supported, and links inside PDF, Office and archive files are not read.
 
 ### Seen before
 
