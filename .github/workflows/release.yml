@@ -1,0 +1,67 @@
+name: Release
+
+# Publishing a GitHub release puts that version on PyPI. Pull requests only build and try the package.
+# There is no token to store: PyPI trusts this workflow file in the environment "pypi" (trusted publishing).
+
+on:
+  release:
+    types: [published]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Try the wheel the way a user gets it
+        run: |
+          python -m venv /tmp/user
+          /tmp/user/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/user/bin/intelscope --demo --format stix > /dev/null
+          /tmp/user/bin/python - <<'PY'
+          from importlib.metadata import version
+          import intelscope
+          from intelscope.server import dashboard_html
+          assert version("intelscope") == intelscope.__version__, "pyproject.toml and __init__.py differ"
+          assert b'id="v-triage"' in dashboard_html()
+          PY
+      - name: The tag names this version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(/tmp/user/bin/python -c 'import intelscope; print(intelscope.__version__)')"
+          test "$TAG" = "v$version" || { echo "Tag $TAG does not match version $version"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/intelscope/
+    permissions:
+      id-token: write  # the only job that can sign in to PyPI, and it runs nothing from the repo
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
