@@ -166,6 +166,21 @@ tps://five.test/">5</a><a href="mailto:a@b.test">m</a><a href="/relative">r</a><
     assert "shows www.bank.test but goes to evil.test" in said(m) and "data:" in said(m) and "bare address" in said(m) and "shows invoice" not in said(m)
 
 
+def test_an_old_encoding_does_not_hide_the_links(page):  # noqa: F811
+    head = b'From: a@b.test\r\nContent-Type: text/html; charset="utf-7"\r\n\r\n'
+    raw = head + b'+ADw-a href="https://old.test/x?a=1+-1"+AD4-' + "Zażółć".encode("utf-7") + b"+ADw-/a+AD4-"
+    m = read(page, raw)
+    assert on(m, "url") == ["https://old.test/x?a=1+1"] and "Zażółć" in m["items"][-2]["where"]
+
+
+def test_raw_and_damaged_text_stays_readable(page):  # noqa: F811
+    for subject in ("perfect day’s insurance\u00a0", "Plan 𝐠", "Crème"):  # the last byte looks like a blank
+        assert read(page, f"From: a@b.test\r\nSubject: {subject}\r\n\r\nx")["subject"].strip() == subject.strip()
+    body = ("It’s fine. " * 60).encode() + b"\xff"
+    assert read(page, b"From: a@b.test\r\nSubject: " + body[:600] + b"\r\n\r\nx")["subject"].startswith("It’s fine.")
+    assert read(page, b"From: a@b.test\r\nSubject: Cr\xe8me\r\n\r\nx")["subject"] == "Crème"
+
+
 def test_a_disguised_address_is_shown_as_it_really_is(page):  # noqa: F811
     m = read(page, message('<a href="http://010036057340/a">x</a><a href="http://2997024026/b">y</a>', text="-"))
     assert {"http://64.120.94.224/a", "http://178.162.245.26/b"} <= set(on(m)) and "bare address" in said(m)

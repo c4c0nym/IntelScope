@@ -6290,9 +6290,15 @@ const EMAIL_IN=/[a-z0-9._%+=-]{1,64}@(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}/gi;
 function latin1(buf){let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));return s;}
 const bytesOf=s=>{const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b;};
 function phText(s,charset){   /* s: one character per byte */
-  const b=bytesOf(s);
-  try{return new TextDecoder(charset||'utf-8',{fatal:!charset||/^(utf-?8|us-ascii|ascii)$/i.test(charset)}).decode(b);}
-  catch(e){return new TextDecoder('windows-1252').decode(b);}
+  /* UTF-7 writes "<" as "+ADw-". Browsers dropped it, so it is used to hide links from scanners. */
+  if(/^(unicode-1-1-)?utf-?7$/i.test(charset||''))return s.replace(/\+([A-Za-z0-9+\/]*)-?/g,(_,x)=>{
+    if(!x)return '+';const b=phB64(x);let t='';for(let i=0;i+1<b.length;i+=2)t+=String.fromCharCode(b.charCodeAt(i)*256+b.charCodeAt(i+1));return t;});
+  const b=bytesOf(s),utf8=!charset||/^(utf-?8|us-ascii|ascii)$/i.test(charset);
+  try{return new TextDecoder(utf8?'utf-8':charset,{fatal:utf8}).decode(b);}
+  catch(e){   /* one damaged character should not spoil the rest */
+    const t=utf8?new TextDecoder('utf-8').decode(b):'',lost=t.split('\ufffd').length-1,good=(t.match(/[^\x00-\x7f]/gu)||[]).length-lost;
+    return good>lost?t:new TextDecoder('windows-1252').decode(b);
+  }
 }
 const phB64=s=>{s=s.replace(/[^A-Za-z0-9+\/]/g,'');if(s.length%4===1)s=s.slice(0,-1);try{return atob(s);}catch(e){return '';}};
 /* blanks at the end of a line do not count. A loop, since a pattern would take minutes on a line of blanks made for it. */
@@ -6316,7 +6322,7 @@ function phHeaders(text){
   const out=[];
   for(const line of text.replace(/\r?\n(?=[ \t])/g,'').split(/\r?\n/)){
     const m=line.match(/^([\x21-\x39\x3b-\x7e]+)[ \t]*:(.*)$/s);
-    if(m)out.push([m[1].toLowerCase(),m[2].trim()]);
+    if(m)out.push([m[1].toLowerCase(),phTrimEnd(m[2]).replace(/^[ \t]+/,'')]);   /* not trim(): these are bytes, and \xa0 can be half a character */
   }
   return out;
 }
