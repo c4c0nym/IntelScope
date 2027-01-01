@@ -41,6 +41,7 @@ from intelscope.export import (
 SCO_NAMESPACE = uuid.UUID("00abedb4-aa42-466c-9c01-fed23315a9b7")  # STIX 2.1 SCO id namespace
 ACTIONABLE = ("malicious", "suspicious")
 MAX_RELATED = 10
+PDNS_SHARED = 10
 MAX_LABELS = 10
 CONFIDENCE = {"low": 25, "medium": 50, "high": 75}
 
@@ -223,7 +224,10 @@ def _enrichment(f: dict[str, Any]) -> dict[str, Any]:
         out["refs"].append(
             {"source_name": "VirusTotal", "url": f"https://www.virustotal.com/gui/{path}/{value}"}
         )
-    for raw in (_data(f, "pdns").get("examples") or [])[:MAX_RELATED]:
+    pdns = _data(f, "pdns")
+    # an address or name with many records is shared infrastructure: linking it would only add noise
+    shared = isinstance(pdns.get("distinct"), int) and pdns["distinct"] > PDNS_SHARED
+    for raw in [] if shared else (pdns.get("examples") or [])[:MAX_RELATED]:
         if ioc_type == "domain" and _valid_ip(raw):
             out["resolves"].append(("ip", _valid_ip(raw)))
         elif ioc_type in ("ipv4", "ipv6") and isinstance(raw, str) and _DOMAIN.match(raw.strip().lower()):

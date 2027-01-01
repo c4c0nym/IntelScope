@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from collections.abc import Iterable
 from pathlib import Path
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 from intelscope.models import IOC, IOCType
 
@@ -37,6 +39,39 @@ USER_CONTENT_HOSTS = {
     "drive.usercontent.google.com", "commondatastorage.googleapis.com", "forms.google.com",
     "forms.office.com", "forms.microsoft.com", "sway.office.com",
 }
+
+
+# Names that only exist inside an organisation: looking them up tells a third party who was hit.
+INTERNAL_SUFFIXES = ("local", "localdomain", "localhost", "internal", "intranet", "lan", "corp", "home.arpa")
+_EMAIL_IN_URL = re.compile(r"[a-z0-9._%+=-]+@[a-z0-9.-]+\.[a-z]{2,}", re.I)
+
+
+def is_internal_host(host: str) -> bool:
+    host = host.lower().rstrip(".")
+    try:
+        return not ipaddress.ip_address(host).is_global
+    except ValueError:
+        return "." not in host or any(_under(host, suffix) for suffix in INTERNAL_SUFFIXES)
+
+
+def outbound(ioc: IOC) -> IOC:
+    """The form that may be sent to a third party: a URL loses every part that holds an e-mail address."""
+    if ioc.type is not IOCType.URL:
+        return ioc
+
+    def private(text: str) -> bool:
+        return bool(_EMAIL_IN_URL.search(unquote(unquote(text))))
+
+    parts = urlsplit(ioc.value)
+    netloc = parts.netloc.rpartition("@")[2] if private(parts.netloc) else parts.netloc
+    path = parts.path.split("/")
+    cut = next((n for n, segment in enumerate(path) if private(segment)), None)
+    if cut is not None:
+        path = path[:cut] + [""]
+    query = "" if private(parts.query) else parts.query
+    fragment = "" if private(parts.fragment) else parts.fragment
+    value = urlunsplit((parts.scheme, netloc, "/".join(path), query, fragment))
+    return ioc if value == ioc.value else IOC(value, ioc.type, ioc.original)
 
 
 def _under(domain: str, parent: str) -> bool:
@@ -90,7 +125,12 @@ class Allowlist:
                 return "allowlisted IP"
             if any(ip in net for net in self.networks):
                 return "allowlisted network"
+        elif ioc.type is IOCType.URL:
+            if self.skip_reserved and is_internal_host(urlsplit(ioc.value).hostname or ""):
+                return "internal address"
         elif ioc.type is IOCType.DOMAIN:
+            if self.skip_reserved and is_internal_host(ioc.value):
+                return "internal name"
             if any(_under(ioc.value, host) for host in USER_CONTENT_HOSTS):
                 return None
             for entry in self.domains:
