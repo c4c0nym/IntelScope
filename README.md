@@ -120,7 +120,7 @@ artifacts out of those lookups. For known indicators you can skip lookups altoge
 
 ### Finding your way
 
-- **Triage** has two tabs below the verdict filter: *Results*, and *Save and export* with the tracker form and every
+- **Triage** has three tabs below the verdict filter: *Results*, *Hunt*, and *Save and export* with the tracker form and every
   export. Exports hold all results unless you choose *Only what passes the filter*.
 - **IOC tracker** has *Indicators*, *Add*, *Import and export* and *OpenCTI objects*. The menu shows how many rows are due
   for review.
@@ -139,6 +139,20 @@ and hash it finds, with the sentence around it, and sends nothing until you choo
   mail address, or a live link in a report that defangs its other indicators (often a reference).
 - Words that only look like a domain, such as `System.Diagnostics`, are left out and named under the list.
 - CVEs, mail addresses and IP ranges are listed separately. Triage does not look them up; you can log them to the case.
+
+### Hunt in your own logs
+
+After triage, the **Hunt** tab answers "did we see this here?". It writes one query for the malicious results, ready to copy:
+
+| Query for | Where it looks |
+|---|---|
+| **Microsoft Defender XDR** (KQL) | Network, file, process, email, link-click and attachment tables |
+| **Microsoft Sentinel** (KQL) | The built-in ASIM parsers for DNS, network, web, file and process logs, plus sign-ins and email |
+| **Splunk** (SPL) | Any index you name, with a count, first and last time per indicator |
+| **Sigma** | One rule each for DNS, firewall, proxy and process logs |
+
+The query is written in the page and nothing is sent. The host of a malicious link is searched too, except on shared hosts such as
+Google Drive, where only the full link is. No results only means: not in these logs, in this period.
 
 ### Triage survives a reload
 
